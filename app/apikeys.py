@@ -22,7 +22,9 @@ PREFIX = "sk_live_"
 
 
 def _db() -> Path:
-    return Path(os.environ.get("API_KEYS_DB_PATH", "data/apikeys.db"))
+    # Varsayılan: kits.db ile aynı klasör (sunucuda /var/lib/produck, kalıcı)
+    default = Path(os.environ.get("KITS_DB_PATH", "data/kits.db")).parent / "apikeys.db"
+    return Path(os.environ.get("API_KEYS_DB_PATH", default))
 
 
 @dataclass

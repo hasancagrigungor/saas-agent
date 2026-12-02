@@ -90,3 +90,63 @@
   <div class="empty"><p class="muted">Bu kit için platform ve ciro hesabı henüz yapılmadı.</p><button class="btn primary" onclick="pcRefresh(this)">Komisyonları bul ve hesapla</button></div>
 {% else %}<div class="empty muted">Kit hazır olunca hesaplanır…</div>{% endif %}
 </section>
+<section class="pane" data-pane="influencer">
+{% set inf = k.influencers if k else None %}
+{% if k and k.ok and inf %}
+  {% set plan = inf.plan or {} %}
+  <div class="kpis">
+    <div class="kpi"><div class="kl">Marka hesabı</div><div class="kv">{{ inf.brands|length }}</div><div class="ks">ürün + rakipler</div></div>
+    <div class="kpi"><div class="kl">Bulunan influencer</div><div class="kv">{{ inf.influencers|length }}</div><div class="ks">#reklam / #işbirliği</div></div>
+    <div class="kpi"><div class="kl">Önerilen</div><div class="kv">{{ (plan.recommendations or [])|length }}</div><div class="ks">kategoriye uygun</div></div>
+    <div class="kpi"><div class="kl">Instagram verisi</div><div class="kv" style="font-size:16px">{{ "Apify ✓" if inf.apify_used else "Web araması" }}</div><div class="ks">{{ "takipçi ve etkileşim dahil" if inf.apify_used else "Apify token'ı ekleyince takipçi/etkileşim gelir" }}</div></div>
+  </div>
+  {% if plan.insights %}<div class="card"><h2>🔎 Rakiplerin influencer stratejisi</h2><ul class="bul">{% for x in plan.insights %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+  <div class="card">
+    <h2>⭐ Influencer önerileri</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Hesap</th><th>Seviye</th><th class="num">Takipçi</th><th class="num">Etkileşim</th><th>Neden uygun</th><th>Geçmiş işbirlikleri</th><th>Format</th></tr></thead>
+      <tbody>
+      {% for r in plan.recommendations or [] %}
+        <tr>
+          <td><a href="https://www.instagram.com/{{ r.handle }}/" target="_blank" rel="noopener">@{{ r.handle }}</a>{% if r.evidence_url %}<div class="small"><a href="{{ r.evidence_url }}" target="_blank" rel="noopener">↗ kanıt</a></div>{% endif %}</td>
+          <td><span class="pill">{{ r.tier }}</span></td>
+          <td class="num">{% if r.followers %}{{ "{:,}".format(r.followers).replace(",", ".") }}{% else %}{{ r.approx_followers or "—" }}{% endif %}</td>
+          <td class="num">{{ ("%" ~ r.engagement_pct) if r.engagement_pct else "—" }}</td>
+          <td class="small">{{ r.why_fit }}</td>
+          <td class="small">{{ (r.past_collabs or [])|join(", ") or "—" }}</td>
+          <td class="small">{{ r.format }}</td>
+        </tr>
+      {% else %}<tr><td colspan="7" class="muted">Öneri için yeterli hesap bulunamadı.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  {% if plan.campaigns %}
+  <div class="grid g2">
+    {% for c in plan.campaigns %}
+    <div class="card">
+      <h2>🎯 {{ c.name }}</h2>
+      <p style="margin:0 0 8px">{{ c.idea }}</p>
+      <p class="small" style="margin:0 0 4px"><b>Format:</b> {{ c.format }} · <b>Bütçe:</b> {{ c.budget_band }}</p>
+      <p class="small" style="margin:0 0 4px"><b>İlk 3 sn:</b> “{{ c.hook }}”</p>
+      <p class="small" style="margin:0 0 4px"><b>Ölçüm:</b> {{ c.kpi }}</p>
+      <p class="small muted" style="margin:0">{{ (c.hashtags or [])|join(" ") }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="card">
+    <h2>🏷 Marka hesapları</h2>
+    <div class="table-scroll"><table><thead><tr><th>Marka</th><th>Hesap</th><th class="num">Takipçi</th><th class="num">Ort. beğeni</th><th>Kaynak</th></tr></thead><tbody>
+    {% for b in inf.brands %}<tr><td>{{ b.brand or "—" }}</td><td><a href="https://www.instagram.com/{{ b.handle }}/" target="_blank" rel="noopener">@{{ b.handle }}</a></td>
+      <td class="num">{{ "{:,}".format(b.followers).replace(",", ".") if b.followers else "—" }}</td><td class="num">{{ b.avg_likes or "—" }}</td>
+      <td class="small">{% if b.evidence_url %}<a href="{{ b.evidence_url }}" target="_blank" rel="noopener">↗ {{ b.evidence_url|host }}</a>{% else %}instagram{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+    <p class="small muted" style="margin:10px 0 0">Sadece herkese açık marka ve içerik üreticisi hesaplarının kullanıcı adı, takipçi sayısı ve reklam paylaşımı linki kullanılır; kişisel bilgi saklanmaz. Takipçi sayıları Apify verisi yoksa web kaynaklarındaki yaklaşık değerlerdir.</p>
+    {% if inf.errors %}<p class="small" style="color:var(--warn);margin:6px 0 0">Not: {% for key, v in inf.errors.items() %}{{ key }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    <button class="btn sm" style="margin-top:10px" onclick="infBuild(this)">↻ Yeniden tara</button>
+  </div>
+{% elif k and k.ok %}
+  <div class="empty"><p class="muted">Rakip markaların Instagram işbirliklerini ve #reklam paylaşımlarını tarayıp influencer önerileri ve kampanya fikirleri çıkaralım.</p>
+    <button class="btn primary" onclick="infBuild(this)">Influencer'ları bul ve kampanya öner</button></div>
+{% else %}<div class="empty muted">Kit hazır olunca açılır…</div>{% endif %}
+</section>

@@ -19,6 +19,7 @@ from .config import get_settings
 from . import keystore, pipeline
 from .chat import ChatStore
 from .design import cutout as design_cutout_fn
+from .influencers import build as influencer_build
 from .platform_calc import all_rates as all_commission_rates
 from .platform_calc import compute as platform_compute
 from .design import social_post as social_post_fn
@@ -251,6 +252,24 @@ async def platform_refresh(job_id: str, request: Request):
     job.result["platform"] = await platform_compute(svc.wiro, job.result, model=svc.settings.wiro_model)
     request.app.state.jobs._save(job)
     return job.result["platform"]
+
+
+@app.post("/api/kits/{job_id}/influencers")
+async def influencers_build(job_id: str, request: Request):
+    """Influencer & Kampanya: rakip markaların Instagram işbirlikleri (Wiro web araması, Apify varsa
+    Instagram verisi) -> influencer önerileri ve kampanya fikirleri. Sonuç kitte saklanır."""
+    job = _ready_kit(request, job_id)
+    ip = request.client.host if request.client else "?"
+    q, now = _chat_hits[ip], time.time()
+    while q and now - q[0] > 3600:
+        q.popleft()
+    if len(q) >= 60:
+        raise HTTPException(429, "Saatlik limit doldu.")
+    q.append(now)
+    svc: Services = request.app.state.services
+    job.result["influencers"] = await influencer_build(svc.wiro, svc.apify, job.result, svc.settings.wiro_model)
+    request.app.state.jobs._save(job)
+    return job.result["influencers"]
 
 
 @app.get("/api/commissions")

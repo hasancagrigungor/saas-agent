@@ -38,6 +38,7 @@
     </nav>
     <div class="side-foot small muted">Wiro · Scrape.do · fal</div>
   </aside>
+  <div class="gutter" id="gutter" role="separator" aria-orientation="vertical" aria-label="Kenar çubuğu genişliği" tabindex="0" title="Sürükle: genişlet / daralt · çift tık: gizle / göster"></div>
 
   <main class="main">
     {% if job %}
@@ -95,6 +96,29 @@
 </div>
 <script>
 const $ = s => document.querySelector(s);
+// ---- sürüklenebilir kenar çubuğu (VS Code gibi), genişlik tarayıcıda hatırlanır ----
+(() => {
+  const ws = $(".ws"), g = $("#gutter"), MIN = 180, MAX = 520, DEF = 260;
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  let w = parseInt(store.get("produck.sw") || DEF, 10); if (!(w >= MIN && w <= MAX)) w = DEF;
+  let hidden = store.get("produck.sh") === "1";
+  const apply = () => { ws.style.setProperty("--sw", (hidden ? 0 : w) + "px"); ws.classList.toggle("side-hidden", hidden); };
+  apply();
+  g.addEventListener("pointerdown", e => {
+    if (window.innerWidth <= 860) return;
+    e.preventDefault(); g.setPointerCapture(e.pointerId); ws.classList.add("dragging");
+    const move = ev => { const x = ev.clientX; if (x < 90) { hidden = true; } else { hidden = false; w = Math.round(Math.max(MIN, Math.min(MAX, x))); } apply(); };
+    const up = () => { g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); ws.classList.remove("dragging");
+      store.set("produck.sw", w); store.set("produck.sh", hidden ? "1" : "0"); };
+    g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+  });
+  g.addEventListener("dblclick", () => { hidden = !hidden; apply(); store.set("produck.sh", hidden ? "1" : "0"); });
+  g.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") w = Math.max(MIN, w - 20); else if (e.key === "ArrowRight") w = Math.min(MAX, w + 20); else return;
+    hidden = false; apply(); store.set("produck.sw", w);
+  });
+})();
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // ---- yeni kit ----
 $("#newkit").onsubmit = async e => {

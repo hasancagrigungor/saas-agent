@@ -194,7 +194,7 @@
     {% if srch.official_sellers %}<p class="small" style="margin:0 0 8px"><b>Resmi/yetkili satıcılar:</b> {% for o in srch.official_sellers %}#{{ o.rank }} {{ o.brand or "" }}{% if o.seller %} ({{ o.seller }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
     <details><summary class="small" style="cursor:pointer">İlk {{ srch.shown }} ürünün listesi</summary>
       <div class="table-scroll"><table><thead><tr><th class="num">#</th><th>Ürün</th><th>Marka</th><th>Satıcı</th><th class="num">Fiyat</th><th class="num">Puan</th><th class="num">Yorum</th></tr></thead><tbody>
-      {% for it in srch.items %}<tr class="{{ 'origin' if it.is_reference == 'yes' }}"><td class="num">{{ it.rank }}</td><td class="small">{{ it.title|truncate(70) }}{% if it.sponsored %} <span class="pill">reklam</span>{% endif %}{% if it.official_seller == "yes" %} <span class="pill good">resmi</span>{% endif %}</td>
+      {% for it in srch["items"] %}<tr class="{{ 'origin' if it.is_reference == 'yes' }}"><td class="num">{{ it.rank }}</td><td class="small">{{ it.title|truncate(70) }}{% if it.sponsored %} <span class="pill">reklam</span>{% endif %}{% if it.official_seller == "yes" %} <span class="pill good">resmi</span>{% endif %}</td>
         <td class="small">{{ it.brand or "—" }}</td><td class="small">{{ it.seller or "—" }}</td><td class="num">{{ it.price|tl }}</td><td class="num">{{ it.rating or "—" }}</td><td class="num">{{ (it.review_count|int) if it.review_count else "—" }}</td></tr>{% endfor %}
       </tbody></table></div></details>
     <p class="small" style="margin:8px 0 0"><a href="{{ srch.url }}" target="_blank" rel="noopener">↗ Arama sayfasını aç</a></p>

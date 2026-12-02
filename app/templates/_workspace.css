@@ -91,7 +91,14 @@
 }
 
 /* ---- Tasarım sekmesi: editör + Instagram maketi ---- */
-.design .dz { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+/* Canva benzeri: dar araç paneli + gri sahne üzerinde büyük tuval */
+.content.wide { padding: 0; }
+.content.wide > * { max-width: none; }
+.content.wide > .card.progress { margin: 16px; }
+.design .dz { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 0; align-items: stretch; min-height: calc(100vh - 100px); }
+.design .dctl { border-right: 1px solid var(--line); padding: 14px; background: var(--bg); overflow-y: auto; max-height: calc(100vh - 100px); }
+.design .dstage { background: #ecebe8; padding: 28px 20px 32px; overflow-y: auto; max-height: calc(100vh - 100px);
+  background-image: radial-gradient(#dcdad5 1px, transparent 1px); background-size: 18px 18px; }
 .dctl { display: flex; flex-direction: column; gap: 14px; }
 .dgrp { display: flex; flex-direction: column; gap: 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
 .dlbl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: var(--muted); }
@@ -114,7 +121,7 @@
 .sw .custom { display: inline-flex; align-items: center; justify-content: center; font-size: 14px; color: var(--muted); position: relative; overflow: hidden; background: var(--bg); }
 .sw .custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .dstage { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.ig { width: min(440px, 100%); background: #fff; border: 1px solid #dbdbdb; border-radius: 10px; overflow: hidden; box-shadow: 0 20px 50px -24px rgba(0,0,0,.25); font-family: -apple-system, system-ui, sans-serif; color: #111; }
+.ig { width: min(600px, 100%, calc((100vh - 260px) * 0.8)); background: #fff; border: 1px solid #dbdbdb; border-radius: 10px; overflow: hidden; box-shadow: 0 20px 50px -24px rgba(0,0,0,.25); font-family: -apple-system, system-ui, sans-serif; color: #111; }
 .ig-top { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
 .ig-ava { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(45deg, #f9ce34, #ee2a7b, #6228d7); color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: inset 0 0 0 2px #fff; flex: none; }
 .ig-user { border: 0; font-weight: 600; font-size: 14px; flex: 1; min-width: 0; background: transparent; color: #111; padding: 0; }
@@ -127,8 +134,15 @@
 .ig-cap { font-size: 13.5px; line-height: 1.45; padding: 6px 12px 14px; max-height: 220px; overflow-y: auto; }
 .ig-cap .tags { color: #00376b; }
 .dactions { display: flex; gap: 8px; }
-.igcaptext { width: min(440px, 100%); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font: inherit; font-size: 13px; background: var(--surface); color: var(--text); }
-@media (max-width: 960px) { .design .dz { grid-template-columns: 1fr; } }
+.igcaptext { width: min(600px, 100%); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font: inherit; font-size: 13px; background: var(--surface); color: var(--text); }
+@media (max-width: 960px) { .design .dz { grid-template-columns: 1fr; } .design .dctl, .design .dstage { max-height: none; } .ig { width: min(600px, 100%); } }
+/* tuval üzerinde yazı düzenleme */
+.cvwrap { position: relative; line-height: 0; }
+.cvhover { position: absolute; border: 2px dashed var(--accent); border-radius: 4px; pointer-events: none; }
+.cvedit { position: absolute; z-index: 3; resize: none; overflow: hidden; border: 2px solid var(--accent); border-radius: 4px;
+  background: rgba(255,255,255,.12); outline: none; padding: 0 2px; margin: 0; font-family: Inter, system-ui, sans-serif;
+  box-shadow: 0 0 0 4000px rgba(0,0,0,.08); white-space: pre-wrap; line-height: 1.12; }
+.ig canvas.textcur { cursor: text; }
 
 /* ---- kenar çubuğu: hesap girişi ---- */
 .side-account { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none !important; border-left: 2px solid transparent; }
@@ -154,3 +168,5 @@
 .pctable input.pcin:focus { outline: none; border-color: var(--accent); }
 
 .kvkk { margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+
+.design .dstage > * { flex-shrink: 0; }

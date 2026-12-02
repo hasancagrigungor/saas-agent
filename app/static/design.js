@@ -56,43 +56,100 @@
       if (S.shadow) { ctx.shadowColor = "rgba(0,0,0,.22)"; ctx.shadowBlur = 60; ctx.shadowOffsetY = 34; }
       ctx.drawImage(S.product, b.x, b.y, b.w, b.h); ctx.restore();
     }
-    // metinler
+    // metinler (konumları tıklayıp yerinde düzenlemek için kaydedilir; düzenlenen yazı çizilmez)
     const pad = 84, maxW = w - pad * 2;
-    const hl = wrap(S.headline, maxW, "800 86px Inter, system-ui, sans-serif");
-    const sl = wrap(S.subline, maxW, "500 42px Inter, system-ui, sans-serif");
+    const FH = "800 86px Inter, system-ui, sans-serif", FS = "500 42px Inter, system-ui, sans-serif";
+    const hl = wrap(S.headline, maxW, FH), sl = wrap(S.subline, maxW, FS);
     const blockH = hl.length * 96 + (sl.length ? 18 + sl.length * 52 : 0);
     let y = S.textPos === "top" ? pad + 72 : h - pad - blockH + 70;
+    const boxes = {};
     ctx.fillStyle = S.textColor; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    ctx.font = "800 86px Inter, system-ui, sans-serif"; hl.forEach(l => { ctx.fillText(l, pad, y); y += 96; });
-    ctx.globalAlpha = .82; ctx.font = "500 42px Inter, system-ui, sans-serif"; y += 4;
-    sl.forEach(l => { ctx.fillText(l, pad, y); y += 52; }); ctx.globalAlpha = 1;
+    ctx.font = FH;
+    boxes.headline = {x: pad - 8, y: y - 78, w: maxW + 16, h: Math.max(1, hl.length) * 96, font: 86, weight: 800, lh: 96};
+    if (S.editing !== "headline") hl.forEach((l, i) => ctx.fillText(l, pad, y + i * 96));
+    y += Math.max(1, hl.length) * 96;
+    ctx.globalAlpha = .82; ctx.font = FS; y += 4;
+    boxes.subline = {x: pad - 8, y: y - 38, w: maxW + 16, h: Math.max(1, sl.length) * 52, font: 42, weight: 500, lh: 52};
+    if (S.editing !== "subline") sl.forEach((l, i) => ctx.fillText(l, pad, y + i * 52));
+    ctx.globalAlpha = 1;
     // etiket (fiyat / rozet)
-    if (S.badge) {
-      ctx.font = "800 40px Inter, system-ui, sans-serif"; const tw = ctx.measureText(S.badge).width;
+    {
+      ctx.font = "800 40px Inter, system-ui, sans-serif"; const tw = ctx.measureText(S.badge || "Etiket").width;
       const bw = tw + 56, bh = 76, bx = w - pad - bw + 30, by = S.textPos === "top" ? h - pad - bh + 20 : pad - 20;
-      ctx.fillStyle = S.accent; rr(bx, by, bw, bh, 38); ctx.fill();
-      ctx.fillStyle = S.accent === "#1f1b16" ? "#fff" : "#fff"; ctx.fillText(S.badge, bx + 28, by + 52);
+      boxes.badge = {x: bx, y: by, w: Math.max(bw, 220), h: bh, font: 40, weight: 800, lh: 76, pill: true};
+      if (S.badge && S.editing !== "badge") {
+        ctx.fillStyle = S.accent; rr(bx, by, bw, bh, 38); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.fillText(S.badge, bx + 28, by + 52);
+      }
     }
     // marka
-    if (S.brand) {
-      ctx.font = "700 30px Inter, system-ui, sans-serif"; ctx.globalAlpha = .7; ctx.fillStyle = S.textColor;
-      const by = S.textPos === "top" ? h - pad + 30 : pad + 6; ctx.fillText(S.brand.toUpperCase(), pad, by); ctx.globalAlpha = 1;
+    {
+      const by = S.textPos === "top" ? h - pad + 30 : pad + 6;
+      boxes.brand = {x: pad - 8, y: by - 30, w: 420, h: 42, font: 30, weight: 700, lh: 42, upper: true};
+      if (S.brand && S.editing !== "brand") {
+        ctx.font = "700 30px Inter, system-ui, sans-serif"; ctx.globalAlpha = .7; ctx.fillStyle = S.textColor;
+        ctx.fillText(S.brand.toUpperCase(), pad, by); ctx.globalAlpha = 1;
+      }
     }
+    S.boxes = boxes;
   }
-  // ---- sürükle / boyutlandır ----
+  // ---- tuval etkileşimi: yazıya tıkla -> yerinde düzenle; ürünü sürükle / tekerlekle boyutlandır ----
   let drag = null;
   const pt = e => { const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) * W() / r.width, y: (e.clientY - r.top) * H() / r.height}; };
+  const INPUT = {headline: "#dhead", subline: "#dsub", badge: "#dbadge", brand: "#dbrand"};
+  const inBox = (p, b) => b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+  function textAt(p) {
+    // boş metinler de tıklanabilir (yazı eklemek için): başlık ve alt başlık alanları her zaman var
+    for (const k of ["badge", "brand", "headline", "subline"]) {
+      if (k === "badge" && !S.badge) continue;
+      if (k === "brand" && !S.brand) continue;
+      if (inBox(p, (S.boxes || {})[k])) return k;
+    }
+    return null;
+  }
+  const ed = $("#cvedit"), hov = $("#cvhover");
+  function place(el, b) {
+    const sc = cv.getBoundingClientRect().width / W();
+    el.style.left = b.x * sc + "px"; el.style.top = b.y * sc + "px";
+    el.style.width = b.w * sc + "px"; el.style.height = b.h * sc + "px";
+    return sc;
+  }
+  function openEditor(k) {
+    const b = S.boxes[k]; S.editing = k; draw();
+    const sc = place(ed, b);
+    Object.assign(ed.style, {fontSize: b.font * sc + "px", fontWeight: b.weight, lineHeight: b.lh * sc + "px",
+      color: k === "badge" ? "#fff" : S.textColor, background: k === "badge" ? S.accent : "rgba(255,255,255,.14)",
+      borderRadius: b.pill ? b.h * sc / 2 + "px" : "4px", textTransform: b.upper ? "uppercase" : "none",
+      paddingLeft: (k === "badge" ? 28 : 8) * sc + "px"});
+    ed.value = S[k] || ""; ed.hidden = false; hov.hidden = true; ed.focus(); ed.select();
+    const grow = () => { ed.style.height = "auto"; ed.style.height = Math.max(b.h * sc, ed.scrollHeight) + "px"; };
+    ed.oninput = () => { S[k] = ed.value.replace(/\n/g, " "); $(INPUT[k]).value = S[k]; grow(); };
+    grow();
+  }
+  function closeEditor() { if (!S.editing) return; S.editing = null; ed.hidden = true; draw(); }
+  ed.addEventListener("blur", closeEditor);
+  ed.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); ed.blur(); } });
   cv.addEventListener("pointerdown", e => {
-    const p = pt(e), b = productBox(); if (!b || S.bg.type === "scene") return;
-    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
+    const p = pt(e);
+    const k = textAt(p);
+    if (k) { e.preventDefault(); openEditor(k); return; }
+    const b = productBox(); if (!b || S.bg.type === "scene") return;
+    if (inBox(p, b)) {
       drag = {dx: p.x - W() * S.px, dy: p.y - H() * S.py}; cv.setPointerCapture(e.pointerId); cv.classList.add("grab");
     }
   });
-  cv.addEventListener("pointermove", e => { if (!drag) return; const p = pt(e);
-    S.px = Math.min(.95, Math.max(.05, (p.x - drag.dx) / W())); S.py = Math.min(.95, Math.max(.05, (p.y - drag.dy) / H())); draw(); });
+  cv.addEventListener("pointermove", e => {
+    const p = pt(e);
+    if (drag) { S.px = Math.min(.95, Math.max(.05, (p.x - drag.dx) / W())); S.py = Math.min(.95, Math.max(.05, (p.y - drag.dy) / H())); draw(); return; }
+    const k = S.editing ? null : textAt(p);
+    cv.classList.toggle("textcur", !!k);
+    if (k) { place(hov, S.boxes[k]); hov.hidden = false; } else hov.hidden = true;
+  });
+  cv.addEventListener("pointerleave", () => { hov.hidden = true; });
   cv.addEventListener("pointerup", () => { drag = null; cv.classList.remove("grab"); });
   cv.addEventListener("wheel", e => { if (S.bg.type === "scene") return; e.preventDefault();
     S.scale = Math.min(1.1, Math.max(.15, S.scale * (e.deltaY < 0 ? 1.05 : .95))); $("#dscale").value = Math.round(S.scale * 100); draw(); }, {passive: false});
+  window.addEventListener("resize", () => { if (S.editing) place(ed, S.boxes[S.editing]); });
 
   // ---- kontroller ----
   function applyPreset(k) {
@@ -131,6 +188,7 @@
     } catch (e) { msg("⚠ " + e.message); b.disabled = false; b.textContent = "Arka planı kaldır (fal)"; }
   }
   function download() {
+    closeEditor();
     try {
       const a = document.createElement("a"); a.download = `produck-instagram-${JOB}.png`; a.href = cv.toDataURL("image/png"); a.click();
     } catch (e) { msg("⚠ Görsel indirilemedi: önce arka planı kaldırın."); }

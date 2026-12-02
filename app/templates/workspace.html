@@ -111,7 +111,11 @@
           <div class="dstage">
             <div class="ig">
               <div class="ig-top"><span class="ig-ava" id="igava">M</span><input class="ig-user" id="iguser" value="magazan" aria-label="Kullanıcı adı"><span class="ig-more">•••</span></div>
-              <canvas id="dcanvas" width="1080" height="1350"></canvas>
+              <div class="cvwrap" id="cvwrap">
+                <canvas id="dcanvas" width="1080" height="1350"></canvas>
+                <div class="cvhover" id="cvhover" hidden></div>
+                <textarea class="cvedit" id="cvedit" hidden spellcheck="false" aria-label="Tuval üzerindeki yazıyı düzenle"></textarea>
+              </div>
               <div class="ig-acts"><span>♡</span><span>💬</span><span>➤</span><span class="ig-save">🔖</span></div>
               <div class="ig-likes">1.284 beğenme</div>
               <div class="ig-cap" id="igcap"><span class="muted">Gönderi metni yazılıyor…</span></div>
@@ -254,6 +258,7 @@ function showTab(t) {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   document.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== t);
   $("#progress").classList.toggle("only-ozet", t !== "ozet");
+  document.querySelector(".content").classList.toggle("wide", t === "tasarim");
   history.replaceState(null, "", "#" + t);
   if (t === "sohbet") { loadChat(); $("#chatq").focus(); }
   if (t === "tasarim" && window.ProduckDesign) window.ProduckDesign.init();
@@ -438,7 +443,7 @@ $("#chips").onclick = e => { if (e.target.tagName === "BUTTON") send(e.target.te
 {% endif %}
 })();
 </script>
-{% if job %}<script src="/static/design.js?v=2"></script>
+{% if job %}<script src="/static/design.js?v=3"></script>
 <script>if ((location.hash || "").slice(1) === "tasarim") window.ProduckDesign.init();</script>{% endif %}
 </body>
 </html>

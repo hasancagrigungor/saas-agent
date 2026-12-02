@@ -25,3 +25,14 @@ def test_summarize_rank_brands_officials_prices():
 def test_summarize_not_found():
     s = sr.summarize([{"rank": 1, "brand": "X", "is_reference": "no"}], "Stanley")
     assert s["our_rank"] is None and s["price"] is None
+
+
+def test_ranking_tab_renders_items_list():
+    # Jinja'da srch.items dict.items metoduna çözülüyordu ve kit sayfası 500 veriyordu
+    from app.main import templates
+    k = {"ok": True, "ranking": {"platform": "Hepsiburada", "errors": {}, "comparison": None, "searches": [
+        {"platform": "Hepsiburada", "kind": "marka", "query": "Stanley", "url": "https://x", "total_results": 204,
+         "shown": 1, "our_rank": 1, "brands": [{"brand": "Stanley", "count": 1, "ours": True}], "official_sellers": [],
+         "sponsored": 0, "price": None, "items": [{"rank": 1, "title": "Stanley Classic", "is_reference": "yes"}]}]}}
+    html = templates.get_template("_panes.html").render(k=k, media=None)
+    assert "Stanley Classic" in html and "#1" in html

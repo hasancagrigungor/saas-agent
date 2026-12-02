@@ -107,6 +107,25 @@ class JobStore:
                         "image": r[5], "price": r[6] or r[7], "site": host})
         return out
 
+    def purge_influencer_people(self) -> int:
+        """Kayıtlı sonuçlardan influencer kişi verisini (kullanıcı adı listeleri, öneriler) siler."""
+        n = 0
+        with self._con() as con:
+            rows = con.execute("SELECT id, result FROM kits WHERE result LIKE '%\"influencers\"%'").fetchall()
+            for kit_id, raw in rows:
+                try:
+                    r = json.loads(raw)
+                except (TypeError, ValueError):
+                    continue
+                inf = r.get("influencers") if isinstance(r, dict) else None
+                if isinstance(inf, dict) and ("influencers" in inf or (inf.get("plan") or {}).get("recommendations")):
+                    inf.pop("influencers", None)
+                    if isinstance(inf.get("plan"), dict):
+                        inf["plan"].pop("recommendations", None)
+                    con.execute("UPDATE kits SET result = ? WHERE id = ?", (json.dumps(r, ensure_ascii=False), kit_id))
+                    n += 1
+        return n
+
     def usage(self, limit: int = 30) -> dict:
         """Hesabım > Kullanım: kit sayıları, ortalama süre, Wiro maliyeti, son kitler."""
         with self._con() as con:

@@ -73,3 +73,52 @@ async def test_apify_enrichment_adds_collabs_and_followers():
     ali = out["influencers"][0]
     assert ali["handle"] == "dag.ali" and ali["followers"] == 20000 and ali["engagement_pct"] == 5.0
     assert ali["worked_with"] == ["Stanley"] and ali["source"] == "instagram"
+
+
+def test_commercial_only_drops_accounts_without_evidence():
+    people = [{"handle": "kanitli", "evidence_url": "https://instagram.com/p/1"},
+              {"handle": "isletme", "is_business": True},
+              {"handle": "kisisel.hesap", "evidence_url": None, "bio": "özel bilgi"}]
+    kept = inf.commercial_only(people)
+    assert [p["handle"] for p in kept] == ["kanitli", "isletme"]
+    assert "bio" not in kept[0]  # fazladan alan taşınmaz
+
+
+def test_influencer_people_never_persisted(tmp_path):
+    import time as _t
+    from fastapi.testclient import TestClient
+    from app.jobs import Job
+    from app.main import app
+
+    calls = []
+    w = wiro_seq([DISCOVERED, PLAN], calls)
+    with TestClient(app) as c:
+        store = app.state.jobs
+        job = Job(id="infkit", url="https://hb.com/p", status="done",
+                  result={"ok": True, "product": {"name": "Stanley", "brand": "Stanley"}, "competitors": [], "insights": {}})
+        store.jobs[job.id] = job
+        store._save(job)
+        app.state.services.wiro = w
+        r = c.post("/api/kits/infkit/influencers")
+        assert r.status_code == 200 and r.json()["people"]["recommendations"][0]["handle"] == "kampci.ayse"
+        # kalıcı kayıtta ve herkese açık iş API'sinde kullanıcı adı yok
+        import sqlite3
+        raw = sqlite3.connect(store.db).execute("SELECT result FROM kits WHERE id='infkit'").fetchone()[0]
+        assert "kampci.ayse" not in raw and "Sabah kahvesi testi" in raw
+        assert "kampci.ayse" not in c.get("/api/jobs/infkit").text
+        # bellekte varken sekmede görünür, süre dolunca görünmez
+        assert "@kampci.ayse" in c.get("/kit/infkit/panes").text
+        until, people = inf._EPHEMERAL["infkit"]
+        inf._EPHEMERAL["infkit"] = (_t.time() - 1, people)
+        panes = c.get("/kit/infkit/panes").text
+        assert "@kampci.ayse" not in panes and "saklama süresi doldu" in panes and "Sabah kahvesi testi" in panes
+
+
+def test_purge_old_stored_people(tmp_path):
+    from app.jobs import Job, JobStore
+    store = JobStore(tmp_path / "k.db")
+    store._save(Job(id="old", url="u", status="done", result={"ok": True, "influencers": {
+        "influencers": [{"handle": "x.y"}], "plan": {"recommendations": [{"handle": "x.y"}], "campaigns": [{"name": "C"}]}}}))
+    assert store.purge_influencer_people() == 1
+    r = JobStore(tmp_path / "k.db").get("old").result["influencers"]
+    assert "influencers" not in r and "recommendations" not in r["plan"] and r["plan"]["campaigns"][0]["name"] == "C"

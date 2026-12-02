@@ -92,21 +92,26 @@
 </section>
 <section class="pane" data-pane="influencer">
 {% set inf = k.influencers if k else None %}
+{% set people = inf_people or {} %}
 {% if k and k.ok and inf %}
   {% set plan = inf.plan or {} %}
+  {% set recs = people.recommendations or [] %}
   <div class="kpis">
     <div class="kpi"><div class="kl">Marka hesabı</div><div class="kv">{{ inf.brands|length }}</div><div class="ks">ürün + rakipler</div></div>
-    <div class="kpi"><div class="kl">Bulunan influencer</div><div class="kv">{{ inf.influencers|length }}</div><div class="ks">#reklam / #işbirliği</div></div>
-    <div class="kpi"><div class="kl">Önerilen</div><div class="kv">{{ (plan.recommendations or [])|length }}</div><div class="ks">kategoriye uygun</div></div>
+    <div class="kpi"><div class="kl">Bulunan influencer</div><div class="kv">{{ (inf.counts or {}).influencers or 0 }}</div><div class="ks">#reklam / #işbirliği</div></div>
+    <div class="kpi"><div class="kl">Önerilen</div><div class="kv">{{ (inf.counts or {}).recommendations or 0 }}</div><div class="ks">kategoriye uygun</div></div>
     <div class="kpi"><div class="kl">Instagram verisi</div><div class="kv" style="font-size:16px">{{ "Apify ✓" if inf.apify_used else "Web araması" }}</div><div class="ks">{{ "takipçi ve etkileşim dahil" if inf.apify_used else "Apify token'ı ekleyince takipçi/etkileşim gelir" }}</div></div>
   </div>
   {% if plan.insights %}<div class="card"><h2>🔎 Rakiplerin influencer stratejisi</h2><ul class="bul">{% for x in plan.insights %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
   <div class="card">
     <h2>⭐ Influencer önerileri</h2>
+    {% if not inf_people and (inf.counts or {}).recommendations %}
+    <p class="small muted" style="margin:-4px 0 10px">🔒 Gizlilik gereği influencer listesi kalıcı saklanmaz; 1 saat sonra silindi. Görmek için yeniden tara.</p>
+    {% endif %}
     <div class="table-scroll"><table>
       <thead><tr><th>Hesap</th><th>Seviye</th><th class="num">Takipçi</th><th class="num">Etkileşim</th><th>Neden uygun</th><th>Geçmiş işbirlikleri</th><th>Format</th></tr></thead>
       <tbody>
-      {% for r in plan.recommendations or [] %}
+      {% for r in recs %}
         <tr>
           <td><a href="https://www.instagram.com/{{ r.handle }}/" target="_blank" rel="noopener">@{{ r.handle }}</a>{% if r.evidence_url %}<div class="small"><a href="{{ r.evidence_url }}" target="_blank" rel="noopener">↗ kanıt</a></div>{% endif %}</td>
           <td><span class="pill">{{ r.tier }}</span></td>
@@ -116,7 +121,7 @@
           <td class="small">{{ (r.past_collabs or [])|join(", ") or "—" }}</td>
           <td class="small">{{ r.format }}</td>
         </tr>
-      {% else %}<tr><td colspan="7" class="muted">Öneri için yeterli hesap bulunamadı.</td></tr>{% endfor %}
+      {% else %}<tr><td colspan="7" class="muted">{{ "Liste silindi (1 saatlik saklama süresi doldu)." if (inf.counts or {}).recommendations else "Öneri için yeterli hesap bulunamadı." }}</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </div>
@@ -141,7 +146,7 @@
       <td class="num">{{ "{:,}".format(b.followers).replace(",", ".") if b.followers else "—" }}</td><td class="num">{{ b.avg_likes or "—" }}</td>
       <td class="small">{% if b.evidence_url %}<a href="{{ b.evidence_url }}" target="_blank" rel="noopener">↗ {{ b.evidence_url|host }}</a>{% else %}instagram{% endif %}</td></tr>{% endfor %}
     </tbody></table></div>
-    <p class="small muted" style="margin:10px 0 0">Sadece herkese açık marka ve içerik üreticisi hesaplarının kullanıcı adı, takipçi sayısı ve reklam paylaşımı linki kullanılır; kişisel bilgi saklanmaz. Takipçi sayıları Apify verisi yoksa web kaynaklarındaki yaklaşık değerlerdir.</p>
+    <div class="kvkk small">🔒 <b>KVKK:</b> Yalnızca ticari faaliyeti kanıtlı (reklam paylaşımı, işletme ya da doğrulanmış) herkese açık hesapların kullanıcı adı, takipçi/etkileşim sayısı ve reklam paylaşımı linki kullanılır. İsim, biyografi, iletişim bilgisi alınmaz. Influencer listesi veritabanına yazılmaz, kit linkinde ve PDF'te yer almaz; sunucu belleğinde en fazla 1 saat durup silinir. Kalıcı olan yalnızca strateji gözlemleri ve kampanya fikirleridir.</div>
     {% if inf.errors %}<p class="small" style="color:var(--warn);margin:6px 0 0">Not: {% for key, v in inf.errors.items() %}{{ key }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
     <button class="btn sm" style="margin-top:10px" onclick="infBuild(this)">↻ Yeniden tara</button>
   </div>

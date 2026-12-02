@@ -7,8 +7,13 @@ Katmanlar:
    anılan hesaplar = geçmiş işbirlikleri; bu hesapların takipçi ve ortalama beğeni sayıları.
 3) Wiro analiz: önerilen influencer'lar (neden uygun, geçmiş işbirlikleri, format) ve kampanya fikirleri.
 
-KVKK: sadece herkese açık içerik üreticisi / marka hesaplarının kullanıcı adı, takipçi sayısı ve reklam
-paylaşımının linki tutulur. İsim, biyografi, iletişim bilgisi, yorum yapanlar saklanmaz.
+KVKK (veri en aza indirme + saklamama):
+- Kalıcı olarak (kits.db, kit linki, API, PDF) sadece kişisel olmayan çıktı tutulur: rakip stratejisi
+  gözlemleri, kampanya fikirleri, marka (şirket) hesapları ve sayılar.
+- Influencer kullanıcı adları, takipçi/etkileşim ve öneri listesi sadece sunucu belleğinde PEOPLE_TTL
+  süresince durur, sonra silinir. Veritabanına hiç yazılmaz.
+- Sadece ticari faaliyeti kanıtlı hesaplar listelenir (reklam paylaşımı kanıtı, işletme ya da doğrulanmış
+  hesap). İsim, biyografi, iletişim bilgisi, yorum yapanlar hiç alınmaz.
 """
 from __future__ import annotations
 
@@ -25,6 +30,53 @@ log = logging.getLogger(__name__)
 AD_TAGS = re.compile(r"#(reklam|işbirliği|isbirligi|iş_birliği|tanıtım|tanitim|sponsor|ad|ürüniş(birliği)?|collab)\b", re.I)
 HANDLE = re.compile(r"@([a-zA-Z0-9._]{2,30})")
 PROFILE_ACTOR = "apify/instagram-profile-scraper"
+PEOPLE_TTL = 3600  # saniye: influencer verisi bellekte en fazla 1 saat
+
+# job_id -> (son_geçerlilik, {"influencers": [...], "recommendations": [...]})
+_EPHEMERAL: dict[str, tuple[float, dict]] = {}
+
+
+def put_people(job_id: str, people: dict) -> float:
+    _purge()
+    until = time.time() + PEOPLE_TTL
+    _EPHEMERAL[job_id] = (until, people)
+    return until
+
+
+def get_people(job_id: str) -> dict | None:
+    _purge()
+    hit = _EPHEMERAL.get(job_id)
+    return hit[1] if hit else None
+
+
+def _purge() -> None:
+    now = time.time()
+    for k in [k for k, (until, _) in _EPHEMERAL.items() if until < now]:
+        _EPHEMERAL.pop(k, None)
+
+
+def commercial_only(people: list[dict]) -> list[dict]:
+    """Sadece ticari faaliyeti kanıtlı hesaplar: reklam paylaşımı linki, işletme ya da doğrulanmış hesap."""
+    keep = []
+    for p in people:
+        evidence = isinstance(p.get("evidence_url"), str) and p["evidence_url"].startswith("http")
+        if evidence or p.get("is_business") or p.get("verified"):
+            keep.append({k: p.get(k) for k in ("handle", "niche", "worked_with", "evidence_url", "approx_followers",
+                                                "followers", "avg_likes", "engagement_pct", "source")})
+    return keep
+
+
+def split_for_storage(full: dict) -> tuple[dict, dict]:
+    """(kalıcı kişisel-olmayan kısım, bellekte tutulacak kişi verisi)."""
+    plan = full.get("plan") or {}
+    people = {"influencers": full.get("influencers") or [], "recommendations": plan.get("recommendations") or []}
+    stored = {
+        "brands": full.get("brands") or [],
+        "plan": {"insights": plan.get("insights") or [], "campaigns": plan.get("campaigns") or []},
+        "counts": {"influencers": len(people["influencers"]), "recommendations": len(people["recommendations"])},
+        "apify_used": full.get("apify_used"), "errors": full.get("errors") or {}, "computed_at": full.get("computed_at"),
+    }
+    return stored, people
 
 DISCOVER_SYSTEM = """Türkiye'de Instagram influencer pazarlamasını takip eden bir araştırmacısın. Web'de ara.
 1) Verilen ürün markasının ve rakip markaların RESMİ Instagram kullanıcı adlarını bul.
@@ -203,6 +255,7 @@ async def build(wiro: WiroClient, pool: ApifyPool, kit: dict, model: str) -> dic
     product = {**(kit.get("product") or {}), "category": kit.get("category")}
     data, err1 = await discover(wiro, product, kit.get("competitors") or [], model)
     data, err2 = await enrich_with_apify(pool, data)
+    data["influencers"] = commercial_only(data["influencers"])
     plan, err3 = await recommend(wiro, kit, data, model) if (data["brands"] or data["influencers"]) else (None, "no_accounts_found")
     return {"brands": data["brands"], "influencers": data["influencers"], "plan": plan,
             "apify_used": err2 is None, "errors": {k: v for k, v in (("discover", err1), ("apify", err2), ("plan", err3)) if v},

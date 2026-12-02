@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from jinja2 import Undefined as JinjaUndefined
 from pydantic import BaseModel, Field
 
 from .config import get_settings
@@ -20,6 +21,9 @@ from . import keystore, pipeline
 from .chat import ChatStore
 from .design import cutout as design_cutout_fn
 from .influencers import build as influencer_build
+from .influencers import get_people as influencer_people
+from .influencers import put_people as influencer_put
+from .influencers import split_for_storage as influencer_split
 from .platform_calc import all_rates as all_commission_rates
 from .platform_calc import compute as platform_compute
 from .design import social_post as social_post_fn
@@ -40,7 +44,7 @@ ROLE_TR = {"origin": "ürün sayfası", "reviews": "yorumlar", "market_search": 
 
 
 def _tl(v) -> str:
-    if v is None or v == "":
+    if v is None or v == "" or isinstance(v, JinjaUndefined):
         return "—"
     try:
         v = float(v)
@@ -62,6 +66,7 @@ async def lifespan(app: FastAPI):
 
     app.state.services = Services(get_settings())
     app.state.jobs = JobStore()
+    app.state.jobs.purge_influencer_people()  # KVKK: eski kayıtlardaki influencer kişi verisini sil
     app.state.chats = ChatStore()
     demo = demo_job()
     app.state.jobs.jobs[demo.id] = demo  # /kit/demo ve /v1/demo anahtarsız çalışsın
@@ -170,14 +175,16 @@ async def kit_page(job_id: str, request: Request):
     """Paylaşılabilir Satış Kiti: VS Code düzeni (solda ürünler, sağda sekmeler + sohbet)."""
     job = _job_or_404(request, job_id)
     return templates.TemplateResponse(request, "workspace.html",
-                                      {"job": job, "recent": request.app.state.jobs.recent(40)})
+                                      {"job": job, "recent": request.app.state.jobs.recent(40),
+                                       "inf_people": influencer_people(job.id)})
 
 
 @app.get("/kit/{job_id}/panes", response_class=HTMLResponse)
 async def kit_panes(job_id: str, request: Request):
     job = _job_or_404(request, job_id)
     k = job.result if job.result and job.result.get("ok") else None
-    return templates.TemplateResponse(request, "_panes.html", {"k": k, "media": (k or {}).get("media")})
+    return templates.TemplateResponse(request, "_panes.html", {"k": k, "media": (k or {}).get("media"),
+                                                               "inf_people": influencer_people(job.id)})
 
 
 class ChatIn(BaseModel):
@@ -267,9 +274,12 @@ async def influencers_build(job_id: str, request: Request):
         raise HTTPException(429, "Saatlik limit doldu.")
     q.append(now)
     svc: Services = request.app.state.services
-    job.result["influencers"] = await influencer_build(svc.wiro, svc.apify, job.result, svc.settings.wiro_model)
+    full = await influencer_build(svc.wiro, svc.apify, job.result, svc.settings.wiro_model)
+    stored, people = influencer_split(full)
+    job.result["influencers"] = stored  # kalıcı: sadece kişisel olmayan kısım
+    until = influencer_put(job.id, people)  # kişi verisi: sadece bellekte, 1 saat
     request.app.state.jobs._save(job)
-    return job.result["influencers"]
+    return {**stored, "people": people, "people_expires_at": until}
 
 
 @app.get("/api/commissions")

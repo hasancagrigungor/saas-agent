@@ -1,0 +1,15 @@
+# Cloudflare proxy arkasında: SSL modu Flexible (80) ya da Full (443, iç sertifika) ikisi de çalışır
+http://produck.tr, http://www.produck.tr {
+	encode gzip
+	reverse_proxy 127.0.0.1:8000 {
+		flush_interval -1
+	}
+}
+
+https://produck.tr, https://www.produck.tr {
+	tls internal
+	encode gzip
+	reverse_proxy 127.0.0.1:8000 {
+		flush_interval -1
+	}
+}

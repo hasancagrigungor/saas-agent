@@ -222,6 +222,9 @@ async def get_job(job_id: str, request: Request, since: int = 0):
 
 @app.get("/admin/health")
 async def health(request: Request, refresh: bool = False):
+    # Sadece sunucunun kendisinden (ssh ile curl) erişilebilir; dışarıdan 404
+    if not request.client or request.client.host not in ("127.0.0.1", "::1", "testclient"):
+        raise HTTPException(404, "Not Found")
     svc: Services = request.app.state.services
     if refresh:
         await svc.apify.refresh_limits()

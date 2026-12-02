@@ -1,0 +1,24 @@
+[Unit]
+Description=Produck Satis Kiti
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=produck
+Group=produck
+WorkingDirectory=/opt/produck/app
+Environment=HOME=/opt/produck
+Environment=KEYSTORE_PATH=/var/lib/produck/keys.db
+Environment=KITS_DB_PATH=/var/lib/produck/kits.db
+Environment=PYTHONUNBUFFERED=1
+Environment=WIRO_MAX_CONCURRENCY=5
+ExecStart=/opt/produck/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/produck /opt/produck
+
+[Install]
+WantedBy=multi-user.target

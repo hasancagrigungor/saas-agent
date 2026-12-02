@@ -9,7 +9,10 @@ from .fetch.apify_pool import ApifyPool
 from .fetch.chain import FetchChain
 from .fetch.playwright_fetcher import PlaywrightFetcher
 from .fetch.scrapedo import ScrapeDoFetcher
+from .search.base import FallbackSearch
 from .search.gemini import GeminiSearch
+from .search.wiro_search import WiroSearch
+from .wiro.client import WiroClient
 
 
 class Services:
@@ -17,7 +20,13 @@ class Services:
         self.settings = settings
         self.http = httpx.AsyncClient(follow_redirects=True)
         self.apify = ApifyPool(settings.apify_token_list, client=self.http)
+        self.wiro = WiroClient(
+            settings.wiro_api_key, settings.wiro_api_secret, auth_mode=settings.wiro_auth_mode,
+            client=self.http, max_concurrency=settings.wiro_max_concurrency,
+        )
         self.gemini = GeminiSearch(settings.gemini_api_key, model=settings.gemini_model, client=self.http)
+        # Kaynak keşfi: önce Wiro (sponsor kuralı), olmazsa doğrudan Gemini
+        self.search = FallbackSearch([WiroSearch(self.wiro, model=settings.wiro_search_model), self.gemini])
         self.playwright = PlaywrightFetcher(timeout=settings.playwright_timeout)
 
         available = {

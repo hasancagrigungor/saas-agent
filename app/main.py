@@ -108,17 +108,23 @@ async def api_discover(body: DiscoverIn, request: Request):
     rate_limit(request)
     url = _check_url(body.url)
     svc: Services = request.app.state.services
-    if not svc.gemini.enabled:
-        raise HTTPException(503, "GEMINI_API_KEY tanımlı değil.")
+    if not svc.search.enabled:
+        raise HTTPException(503, "WIRO_API_KEY (ya da yedek GEMINI_API_KEY) tanımlı değil.")
 
     origin = await svc.fetch_chain.fetch(url)
     if not origin.ok:
         return {"ok": False, "stage": "origin", "origin": origin.summary()}
     product = origin.result.meta.get("product") or extract_product(origin.result.html)
 
-    offers_task = svc.gemini.find_offers(product, exclude_url=url, limit=body.max_offers)
-    voice_task = svc.gemini.find_voice_sources(product)
-    offers, voice = await asyncio.gather(offers_task, voice_task, return_exceptions=True)
+    # Wiro eşzamanlılık limiti yüzünden sırayla (paralel çağrı 96 hatası verir)
+    try:
+        offers = await svc.search.find_offers(product, exclude_url=url, limit=body.max_offers)
+    except Exception as e:
+        offers = e
+    try:
+        voice = await svc.search.find_voice_sources(product)
+    except Exception as e:
+        voice = e
     errors = {}
     if isinstance(offers, Exception):
         errors["offers"], offers = str(offers), []
@@ -173,6 +179,8 @@ async def health(request: Request, refresh: bool = False):
         "fetch_chain": s.fetch_chain_list,
         "scrapedo": bool(s.scrapedo_token),
         "wiro": bool(s.wiro_api_key),
+        "wiro_auth": "signature" if (s.wiro_auth_mode == "signature" or (s.wiro_auth_mode == "auto" and s.wiro_api_secret)) else "key",
+        "wiro_spent_usd": round(svc.wiro.total_cost, 4),
         "fal": bool(s.fal_key),
         "gemini": bool(s.gemini_api_key),
         "apify_tokens": svc.apify.health(),

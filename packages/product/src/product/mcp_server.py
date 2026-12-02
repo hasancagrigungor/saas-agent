@@ -40,7 +40,8 @@ mode "demo" are a stored sample kit, not an analysis of the given link.
 # Cloudflare gibi vekiller isteği ~100 sn'de keser; kalanı get_sales_kit ile sorulur
 MAX_WAIT = 80
 
-RO = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+def _ro(title: str) -> ToolAnnotations:
+    return ToolAnnotations(title=title, read_only_hint=True, open_world_hint=False)
 
 
 def _dump(obj) -> str:
@@ -74,11 +75,13 @@ def build_server(client_for: ClientFactory, name: str = "satis-kiti") -> MCPServ
         return _dump(s)
 
     @mcp.tool(title="Create sales kit",
-              annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True))
+              annotations=ToolAnnotations(title="Create sales kit", read_only_hint=False,
+                                          destructive_hint=False, open_world_hint=True))
     async def create_sales_kit(ctx: Context, url: str, wait_seconds: int = 75) -> str:
         """Analyze a marketplace product page URL and build a text sales kit: seller prices and price position,
         competitor products, customer praise/complaints from reviews, pre-purchase questions and listing copy.
-        Waits up to wait_seconds (max 80) for the result; otherwise returns the kit id with status "running"."""
+        Waits up to wait_seconds (max 80) for the result; otherwise returns the kit id with status "running".
+        Uses the Produck Sales Kit API (POST /v1/kits, docs: https://produck.tr/docs)."""
         async with client_for(ctx) as (client, base):
             try:
                 started = await client.create_kit(url, media=False)
@@ -88,7 +91,7 @@ def build_server(client_for: ClientFactory, name: str = "satis-kiti") -> MCPServ
             job.setdefault("mode", started.get("mode"))
             return _with_hint(summarize(job, base))
 
-    @mcp.tool(title="Get sales kit", annotations=RO)
+    @mcp.tool(title="Get sales kit", annotations=_ro("Get sales kit"))
     async def get_sales_kit(ctx: Context, kit_id: str) -> str:
         """Return the status and, when ready, the summary of a sales kit by its id (from create_sales_kit)."""
         async with client_for(ctx) as (client, base):
@@ -98,13 +101,13 @@ def build_server(client_for: ClientFactory, name: str = "satis-kiti") -> MCPServ
                 return _dump({"error": e.message, "status": e.status})
             return _with_hint(summarize(job, base))
 
-    @mcp.tool(title="Sample sales kit", annotations=RO)
+    @mcp.tool(title="Sample sales kit", annotations=_ro("Sample sales kit"))
     async def sample_sales_kit(ctx: Context) -> str:
         """Return a stored example sales kit (a Stanley thermos on Hepsiburada) that shows what a kit contains."""
         async with client_for(ctx) as (client, base):
             return _with_hint(summarize(await client.sample(), base))
 
-    @mcp.tool(title="List my sales kits", annotations=RO)
+    @mcp.tool(title="List my sales kits", annotations=_ro("List my sales kits"))
     async def list_sales_kits(ctx: Context, limit: int = 10) -> str:
         """List recent sales kits created with your API key (empty without an API key)."""
         async with client_for(ctx) as (client, base):

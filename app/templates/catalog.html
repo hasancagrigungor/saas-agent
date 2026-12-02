@@ -121,7 +121,7 @@ table.pt td { padding: 2mm 0; border-top: .3mm dashed var(--line); } table.pt td
   <div class="strip">
     <div class="tile o"><div class="k">Piyasa aralığı</div><div class="v num">{% if pos.low %}{{ pos.low|tl }}{% else %}—{% endif %}</div><div class="s">en yüksek {{ pos.high|tl }}</div></div>
     <div class="tile"><div class="k">Teklif</div><div class="v num">{{ ms.offers or (k.market or [])|length }}</div><div class="s">{{ ms.sites or "" }} site{% if ms.this_vs_cheapest_pct is not none and ms.this_vs_cheapest_pct is defined %} · en ucuza {{ "+" if ms.this_vs_cheapest_pct > 0 else "" }}%{{ ms.this_vs_cheapest_pct }}{% endif %}</div></div>
-    <div class="tile"><div class="k">Tahmini aylık satış</div><div class="v num">{% if su.monthly_units %}{{ su.monthly_units[0] }}–{{ su.monthly_units[1] }}{% else %}—{% endif %}</div><div class="s">adet{% if su.confidence %} · güven {{ su.confidence }}{% endif %}</div></div>
+    <div class="tile"><div class="k">Tahmini aylık satış</div><div class="v num">{% if su.monthly_units %}{{ '{:,}'.format(su.monthly_units[0]|int).replace(',', '.') }}–{{ '{:,}'.format(su.monthly_units[1]|int).replace(',', '.') }}{% else %}—{% endif %}</div><div class="s">adet{% if su.confidence %} · güven {{ su.confidence }}{% endif %}</div></div>
     <div class="tile y"><div class="k">Rakip</div><div class="v num">{{ (k.competitors or [])|length }}</div><div class="s">{{ ((k.competitors or [])[:2]|map(attribute="name")|join(", "))|truncate(34, true, "…") }}</div></div>
   </div>
   <div class="foot"><span>{{ link }}</span><span>Wiro · Scrape.do · fal</span></div>

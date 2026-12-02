@@ -425,13 +425,21 @@ async def kit_pdf(job_id: str, request: Request):
     if not job.result or not job.result.get("ok"):
         raise HTTPException(409, "Kit henüz hazır değil.")
     link = str(request.base_url).rstrip("/") + f"/kit/{job.id}"
+    svc: Services = request.app.state.services
+    # Eski kitlerde satış tahmini yedek senaryolardan önce hesaplanmış olabilir: boşsa yeniden dene
+    if not ((job.result.get("platform") or {}).get("sales") or {}).get("monthly_units"):
+        try:
+            job.result["platform"] = await asyncio.wait_for(
+                platform_compute(svc.wiro, job.result, model=svc.settings.wiro_model), timeout=40)
+            request.app.state.jobs._save(job)
+        except Exception:
+            logging.getLogger(__name__).warning("pdf: platform yeniden hesaplanamadı", exc_info=True)
     kit = pipeline.refresh_market_view(job.result)
     html = templates.get_template("catalog.html").render(
         k=kit, media=job.result.get("media"), link=link, logo_data=_LOGO_PRINT,
         created=time.strftime("%d.%m.%Y", time.localtime(job.created_at)),
         stages=kit_stages(job.result), people=_inf_people(job),
     )
-    svc: Services = request.app.state.services
     try:
         pdf = await html_to_pdf(svc.playwright, html, full_bleed=True)
     except Exception as e:

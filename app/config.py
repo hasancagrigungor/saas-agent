@@ -38,4 +38,9 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    """Anahtarlar önce data/keys.db'den (python -m app.keys set ...), yoksa ortam değişkeninden."""
+    from . import keystore
+
+    base = Settings()
+    stored = {k: v for k, v in keystore.load().items() if v}
+    return base.model_copy(update=stored)

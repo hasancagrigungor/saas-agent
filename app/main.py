@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from .config import get_settings
-from . import pipeline
+from . import keystore, pipeline
 from .extract.structured import extract_product, simplify_text
 from .services import Services
 
@@ -141,4 +141,5 @@ async def health(request: Request, refresh: bool = False):
         "fal": bool(s.fal_key),
         "gemini": bool(s.gemini_api_key),
         "apify_tokens": svc.apify.health(),
+        "keystore": keystore.masked(),
     }

@@ -23,8 +23,9 @@ log = logging.getLogger(__name__)
 Emit = Callable[[str, dict], Awaitable[None] | None]
 
 KEEP_PRODUCT = (
-    " The product from the reference photo must stay exactly identical: same shape, proportions, colors, "
-    "materials, logo and markings. Do not add, remove or alter any part, accessory, button or text on the product. "
+    " Use the product exactly as it appears in the reference photo: identical shape, proportions, colors, "
+    "materials, logo (same logo color) and markings. Show exactly ONE instance of the product, never a duplicate "
+    "or a second similar item. Do not add, remove or alter any part, accessory, button or text on the product. "
     "Photorealistic, natural light, no text overlays, no watermarks."
 )
 KEEP_PRODUCT_VIDEO = (
@@ -42,7 +43,9 @@ BRIEF_SCHEMA = {
 BRIEF_SYSTEM = """E-ticaret ürün görseli için sahne yönetmenisin.
 Ürünün GERÇEKTE kullanıldığı, hedef müşterinin kendini göreceği tek bir sahne seç.
 scene: Türkçe tek cümle. image_prompt: İngilizce, ürünün sahnede nerede durduğunu ve ortamı anlat;
-ürüne yeni özellik ekleme, insan yüzü gösterme (eller olabilir).
+ürünü SADECE "the product from the reference photo" diye an; rengini, logosunu, malzemesini TARİF ETME
+(ürün adındaki renk fotoğraftakiyle aynı olmayabilir). Ürün sahnede tek bir tane olsun; elde ikinci bir
+ürün tutulmasın. Ürüne yeni özellik ekleme, insan yüzü gösterme (eller olabilir).
 video_prompt: İngilizce, 5 saniyelik tek ve yavaş kamera hareketi (push-in, orbit ya da pan) ve ortamdaki
 hafif hareket (buhar, ışık, yaprak). voiceover: Türkçe, en fazla 14 kelime, ürünün gerçek faydası, abartısız."""
 

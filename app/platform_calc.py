@@ -198,7 +198,7 @@ def sales_signals(text: str) -> dict:
     if m:
         days = int(m.group(1)) / (24 if m.group(2) == "saat" else 1)
         out["recent_buyers"] = {"count": _num(m.group(3), m.group(4)), "days": max(days, 1 / 24), "text": m.group(0)[:80]}
-    m = re.search(_NUM + r"\+?\s*(?:kişi\s*)?favori", t)
+    m = re.search(_NUM + r"\+?\s*(?:kişi\s*)?favori", t) or re.search(r"(\d+(?:[.,]\d+)?)\s*(b)\b\s*kişi\s*favoriledi", t)
     if m:
         out["favorites"] = _num(m.group(1), m.group(2))
     m = re.search(_NUM + r"\+?\s*kişi(?:nin)?\s*sepet", t)

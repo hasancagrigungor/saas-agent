@@ -66,7 +66,7 @@ def extract_product(html: str) -> dict:
         "name": None, "brand": None, "sku": None, "gtin": None,
         "price": None, "currency": None, "in_stock": None,
         "rating": None, "review_count": None, "image": None,
-        "offers_count": None, "low_price": None, "high_price": None,
+        "offers_count": None, "low_price": None, "high_price": None, "rating_count": None,
         "source": None,
     }
 
@@ -121,6 +121,15 @@ def extract_product(html: str) -> dict:
     out["image"] = out["image"] or meta("og:image")
     if out["in_stock"] is None:
         out["in_stock"] = _availability(meta("product:availability") or meta("og:availability"))
+    # JSON-LD'de olmayan puan/yorum sayıları: sayfanın gömülü verisi (ör. Trendyol)
+    if out["rating"] is None:
+        m = re.search(r'"averageRating"\s*:\s*([0-9.]+)', html)
+        out["rating"] = round(float(m.group(1)), 2) if m else None
+    if out["review_count"] is None:
+        m = re.search(r'"commentCount"\s*:\s*(\d+)', html)
+        out["review_count"] = float(m.group(1)) if m else None
+    m = re.search(r'"ratingCount"\s*:\s*(\d+)', html)
+    out["rating_count"] = float(m.group(1)) if m else out.get("rating_count")
     for k in ("name", "brand"):
         if isinstance(out[k], str):
             out[k] = html_lib.unescape(out[k]).strip()  # JBL HOPARL&#xD6;R -> HOPARLÖR

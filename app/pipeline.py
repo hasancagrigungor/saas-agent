@@ -27,7 +27,7 @@ from .extract.wiro_extract import PageInput, extract_pages
 from .fetch.chain import any_content
 from .media.generate import generate_media
 from .search.competitors import find_competitors
-from .search.sources import akakce_product_links, akakce_search, search_query, voice_pages
+from .search.sources import akakce_product_links, akakce_search, eksi_topic_links, search_query, voice_pages
 
 Emit = Callable[[str, dict], Awaitable[None] | None]
 
@@ -137,7 +137,17 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
             if _host(o["url"]) in known_hosts and o.get("match") != "exact":
                 continue
             jobs.append(grab(o["url"], "offer", o))
-    jobs += [grab(v["url"], "voice", v) for v in voice[:max_voice_pages]]
+    async def eksi_chain(v: dict):
+        """Ekşi arama sayfası -> en çok entry'li ilgili 2 başlığın en beğenilen entry'leri."""
+        first = await grab(v["url"], "voice", v)
+        out = [first]
+        if first[3].ok:
+            for link in eksi_topic_links(first[3].result.html, query or product.get("name") or "", limit=2):
+                out.append(await grab(link, "voice", {**v, "url": link, "kind": "forum"}))
+        return out
+
+    for v in voice[:max_voice_pages]:
+        jobs.append(eksi_chain(v) if v.get("site") == "eksisozluk.com" else grab(v["url"], "voice", v))
     jobs += [grab(c["search_url"], "competitor", {**c, "target": c["name"]}) for c in competitors]
     fetched = []
     for r in await asyncio.gather(*jobs):

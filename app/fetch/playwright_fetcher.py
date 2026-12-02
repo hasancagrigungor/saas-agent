@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 
 from .base import FetchError, FetchResult, block_reason
@@ -70,7 +71,10 @@ class PlaywrightFetcher:
                 except Exception:
                     pass  # bazı siteler hiç idle olmaz
                 # Yorumlar genelde lazy-load: aşağı kaydır
-                for _ in range(self.scroll_steps):
+                steps = self.scroll_steps
+                if re.search(r"/(yorumlar|saticiya-sor)\b|-yorumlari\b|/product-reviews/", url):
+                    steps = max(steps, 25)  # yorum ve soru kartları kaydırdıkça yükleniyor
+                for _ in range(steps):
                     await page.mouse.wheel(0, 1400)
                     await page.wait_for_timeout(400)
                 html = await page.content()

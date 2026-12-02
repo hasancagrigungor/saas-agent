@@ -41,7 +41,23 @@ def sikayetvar_brand(brand: str) -> str | None:
 
 
 def eksi_search(query: str) -> str:
-    return f"https://eksisozluk.com/?q={quote_plus(query)}"
+    """Ekşi başlık araması (en çok entry'li başlıklar önce). ?q= doğrudan aynı adlı alakasız başlığa
+    yönlenebildiği için (ör. 'stanley' -> tiyatro karakteri) arama sayfası kullanılır."""
+    return f"https://eksisozluk.com/basliklar/ara?SearchForm.Keywords={quote_plus(query)}&SearchForm.SortOrder=Count"
+
+
+def eksi_topic_links(html: str, query: str, limit: int = 2) -> list[str]:
+    """Arama sonucundaki başlık linkleri; sorgunun ilk kelimesi (marka) başlıkta geçmeli.
+    '?a=nice' ile başlığın en beğenilen entry'leri açılır."""
+    words = [w for w in slug(query).split("-") if len(w) > 2]
+    key = words[0] if words else ""
+    out = []
+    for path in dict.fromkeys(re.findall(r'href="(/[a-z0-9-]+--\d+)', html)):
+        if key and key in path:
+            out.append(f"https://eksisozluk.com{path}?a=nice")
+        if len(out) >= limit:
+            break
+    return out
 
 
 def voice_pages(product: dict) -> list[dict]:

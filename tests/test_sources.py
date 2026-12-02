@@ -21,7 +21,7 @@ def test_slug_and_query():
     assert search_query({"name": "Classic Termos", "brand": "Stanley"}).startswith("Stanley Classic")
     assert akakce_search("stanley termos") == "https://www.akakce.com/arama/?q=stanley+termos"
     assert sikayetvar_brand("La Roche-Posay") == "https://www.sikayetvar.com/la-roche-posay"
-    assert eksi_search("jbl flip 6") == "https://eksisozluk.com/?q=jbl+flip+6"
+    assert eksi_search("jbl flip 6") == "https://eksisozluk.com/basliklar/ara?SearchForm.Keywords=jbl+flip+6&SearchForm.SortOrder=Count"
 
 
 def test_voice_pages_always_include_sikayetvar_and_eksi():
@@ -158,3 +158,30 @@ def test_flag_outliers_uses_origin_price():
     assert [x["outlier"] for x in flag_outliers([{"price": 100.0}, {"price": 900.0}])] == [False, False]
     m = flag_outliers([{"price": 100.0}, {"price": 110.0}, {"price": 120.0}, {"price": 1000.0}])
     assert [x["outlier"] for x in m] == [False, False, False, True]
+
+
+
+def test_eksi_topic_links_keep_brand_topics():
+    from app.search.sources import eksi_topic_links
+    html = ('<a href="/imamoglunun-diplomasi--8160363"><a href="/stanley-termos-almanin-mantikli-aciklamasi--7149838">'
+            '<a href="/bimin-sahte-stanley-termos-satmasi--7725799"><a href="/stanley-kubrick--1234">')
+    assert eksi_topic_links(html, "Stanley Classic termos") == [
+        "https://eksisozluk.com/stanley-termos-almanin-mantikli-aciklamasi--7149838?a=nice",
+        "https://eksisozluk.com/bimin-sahte-stanley-termos-satmasi--7725799?a=nice"]
+
+
+def test_trendyol_prefers_browser_first():
+    class F:
+        def __init__(self, name):
+            self.name = name
+    chain = FetchChain([F("scrapedo"), F("playwright"), F("apify")])
+    assert [f.name for f in chain.order_for("https://www.trendyol.com/x-p-1/yorumlar")] == ["playwright", "scrapedo", "apify"]
+    assert [f.name for f in chain.order_for("https://www.hepsiburada.com/x")] == ["scrapedo", "playwright", "apify"]
+
+
+def test_embedded_rating_counts_and_favorites():
+    from app.extract.structured import extract_product
+    from app.platform_calc import sales_signals
+    p = extract_product('<html>"averageRating":4.449101796407185,"commentCount":109,"ratingCount":167</html>')
+    assert (p["rating"], p["review_count"], p["rating_count"]) == (4.45, 109.0, 167.0)
+    assert sales_signals("Sevilen ürün! 3,2B kişi favoriledi!")["favorites"] == 3200

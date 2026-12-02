@@ -62,7 +62,7 @@ def commercial_only(people: list[dict]) -> list[dict]:
         evidence = isinstance(p.get("evidence_url"), str) and p["evidence_url"].startswith("http")
         if evidence or p.get("is_business") or p.get("verified"):
             keep.append({k: p.get(k) for k in ("handle", "niche", "worked_with", "evidence_url", "approx_followers",
-                                                "followers", "avg_likes", "engagement_pct", "source")})
+                                                "followers", "avg_likes", "engagement_pct", "suspicious", "source")})
     return keep
 
 
@@ -161,9 +161,20 @@ def _profile_summary(p: dict) -> dict:
     likes = [x.get("likesCount") for x in posts if isinstance(x.get("likesCount"), int) and x["likesCount"] >= 0]
     followers = _num(p.get("followersCount"))
     avg = sum(likes) / len(likes) if likes else None
-    return {"followers": followers, "avg_likes": round(avg) if avg else None,
-            "engagement_pct": round(avg / followers * 100, 2) if avg and followers else None,
+    eng = round(avg / followers * 100, 2) if avg and followers else None
+    return {"followers": followers, "avg_likes": round(avg) if avg else None, "engagement_pct": eng,
+            "suspicious": is_suspicious(followers, eng),
             "is_business": p.get("isBusinessAccount"), "verified": p.get("verified")}
+
+
+def is_suspicious(followers: int | None, engagement_pct: float | None) -> bool:
+    """Gerçek dışı etkileşim: beğeni/takipçi oranı çok yüksek (alınmış beğeni ya da viral tek gönderi)
+    ya da büyük hesapta neredeyse sıfır (alınmış takipçi). Öneri listesine girmez."""
+    if engagement_pct is None or not followers:
+        return False
+    if engagement_pct > 25:
+        return True
+    return followers >= 50000 and engagement_pct < 0.05
 
 
 def collabs_from_posts(brand_handle: str, posts: list[dict]) -> list[dict]:
@@ -305,7 +316,8 @@ async def recommend(wiro: WiroClient, kit: dict, data: dict, model: str) -> tupl
         "ovulenler": [x.get("title") for x in i.get("praises") or []],
         "sikayetler": [x.get("title") for x in i.get("complaints") or []],
         "rakipler": [c.get("name") for c in kit.get("competitors") or []],
-        "marka_hesaplari": data.get("brands"), "influencerlar": data.get("influencers"),
+        "marka_hesaplari": data.get("brands"),
+        "influencerlar": [x for x in data.get("influencers") or [] if not x.get("suspicious")],
     }
     try:
         res = await wiro.llm(model, f"VERİ: {ctx}", system=RECO_SYSTEM, schema=RECO_SCHEMA,
@@ -319,7 +331,7 @@ async def recommend(wiro: WiroClient, kit: dict, data: dict, model: str) -> tupl
     recs = []
     for r in out.get("recommendations") or []:
         h = _clean_handle(r.get("handle"))
-        if h in known:  # sadece bulunan hesaplardan öneri: model hesap uyduramaz
+        if h in known and not known[h].get("suspicious"):  # sadece bulunan, şüpheli olmayan hesaplar
             recs.append({**r, "handle": h, **{k: known[h].get(k) for k in
                          ("followers", "avg_likes", "engagement_pct", "evidence_url", "approx_followers", "source")}})
     out["recommendations"] = recs

@@ -92,7 +92,9 @@ Her sayfa için SADECE metinde açıkça yazan bilgiyi çıkar; tahmin etme, bil
 - old_price: üstü çizili eski fiyat varsa.
 - in_stock: "tükendi", "stokta yok", "gelince haber ver" -> false; sepete ekle aktifse -> true.
 - same_product: sayfadaki ürün, referans ürünle aynı model VE aynı varyant mı?
-- reviews: en fazla 25 müşteri yorumu, metni kısaltmadan; olumlu ve olumsuz yorumları dengeli seç. Yorum yapan kişinin adını, kullanıcı adını,
+- reviews: ürün sayfalarında en fazla 25, yorum/soru sayfalarında (URL'de "yorum" geçen) en fazla 60 müşteri
+  yorumu, metni kısaltmadan; olumlu ve olumsuz yorumları dengeli seç; rating yıldız sayısı (1-5).
+- questions: soru-cevap sayfalarında ("saticiya-sor") en fazla 30 soru ve satıcı cevabı. Yorum yapan kişinin adını, kullanıcı adını,
   profilini ASLA yazma (KVKK). Satıcı cevaplarını yorum sayma.
 - questions: ürün soru-cevap bölümündeki en fazla 10 soru ve satıcı cevabı (kişi adı yazma).
 - listings: SADECE arama/karşılaştırma sayfalarında (ör. Akakçe arama): en fazla 8 ürün kartı;
@@ -168,7 +170,7 @@ def _page_block(i: int, p: PageInput, structured: dict, budget: int) -> str:
 
 def _budget(p: PageInput, default: int) -> int:
     """Yorum içeren sayfalara daha çok, arama/rakip sayfalarına daha az metin (hız ve maliyet)."""
-    return {"origin": default, "reviews": default, "voice": 9000, "market_offers": 22000,
+    return {"origin": default, "reviews": 60000, "voice": 9000, "market_offers": 22000,
             "market_search": 5000, "competitor": 4000, "offer": 7000}.get(p.role, default)
 
 

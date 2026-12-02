@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+from urllib.parse import urlparse
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable
 
@@ -57,15 +58,27 @@ class ChainResult:
         }
 
 
+# Bazı sitelerde belirli sağlayıcı önce denenir: Scrape.do Trendyol'da TR dışı (Almanca / ülke seçimi)
+# sürüm döndürüyor; yerel tarayıcı Türkiye sürümünü alıyor.
+PREFER = {"trendyol.com": "playwright"}
+
+
 class FetchChain:
     def __init__(self, fetchers: list[Fetcher], validator: Validator = default_validator):
         self.fetchers = fetchers
         self.validator = validator
 
+    def order_for(self, url: str) -> list[Fetcher]:
+        host = (urlparse(url).hostname or "").removeprefix("www.")
+        first = next((name for dom, name in PREFER.items() if host.endswith(dom)), None)
+        if not first:
+            return self.fetchers
+        return sorted(self.fetchers, key=lambda f: 0 if f.name == first else 1)
+
     async def fetch(self, url: str, validator: Validator | None = None) -> ChainResult:
         validator = validator or self.validator
         out = ChainResult(url=url, result=None)
-        for f in self.fetchers:
+        for f in self.order_for(url):
             t0 = time.monotonic()
             try:
                 res = await f.fetch(url)

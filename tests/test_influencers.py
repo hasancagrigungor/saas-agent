@@ -137,3 +137,12 @@ def test_purge_old_stored_people(tmp_path):
     assert store.purge_influencer_people() == 1
     r = JobStore(tmp_path / "k.db").get("old").result["influencers"]
     assert "influencers" not in r and "recommendations" not in r["plan"] and r["plan"]["campaigns"][0]["name"] == "C"
+
+
+
+def test_suspicious_engagement_flagged():
+    assert inf.is_suspicious(1598, 88.38) is True       # gerçek dışı yüksek
+    assert inf.is_suspicious(1_228_616, 0.01) is True    # büyük hesap, sıfıra yakın etkileşim
+    assert inf.is_suspicious(20000, 5.0) is False
+    assert inf.is_suspicious(None, None) is False
+    assert inf._profile_summary({"followersCount": 1000, "latestPosts": [{"likesCount": 900}]})["suspicious"] is True

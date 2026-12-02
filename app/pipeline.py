@@ -68,6 +68,38 @@ def flag_outliers(market: list[dict], fallback_price: float | None = None) -> li
     return market
 
 
+def summarize_market(market: list[dict], this_price: float | None) -> dict | None:
+    """Pazar özeti: teklif/site sayısı, en ucuz, medyan, bu sayfanın en ucuza farkı, kaynak türleri."""
+    priced = sorted((m for m in market if m.get("price") and not m.get("outlier")), key=lambda m: m["price"])
+    if not priced:
+        return None
+    cheapest, n = priced[0], len(priced)
+    median = priced[n // 2]["price"] if n % 2 else (priced[n // 2 - 1]["price"] + priced[n // 2]["price"]) / 2
+    return {
+        "offers": n, "sites": len({m["site"] for m in priced}),
+        "cheapest": {k: cheapest.get(k) for k in ("site", "seller", "price", "url")},
+        "median": round(median, 2),
+        "this_vs_cheapest_pct": round((this_price - cheapest["price"]) / cheapest["price"] * 100, 1) if this_price else None,
+        "by_kind": {k: sum(1 for m in priced if m.get("source_kind") == k) for k in ("origin", "marketplace", "comparison", "store")},
+    }
+
+
+def refresh_market_view(k: dict) -> dict:
+    """Eski kitler için: uç değerleri, fiyat aralığını ve özeti güncel kurallarla yeniden hesapla (kopya döner)."""
+    k = dict(k)
+    market = flag_outliers([dict(m) for m in k.get("market") or []], (k.get("product") or {}).get("price"))
+    origin = next((m for m in market if m.get("origin")), None)
+    this_price = (origin or {}).get("price") or (k.get("product") or {}).get("price")
+    prices = [m["price"] for m in market if m.get("price") and not m.get("outlier")]
+    if prices and this_price:
+        lo, hi = min(prices), max(prices)
+        k["price_position"] = {"low": lo, "high": hi, "this": this_price, "sites": len(prices),
+                               "pct": round((this_price - lo) / (hi - lo) * 100) if hi > lo else 50}
+    k["market"] = market
+    k["market_summary"] = k.get("market_summary") or summarize_market(market, this_price)
+    return k
+
+
 def offers_match_price(offers: list[dict], ref_price: float | None) -> bool:
     """Akakçe ürün sayfasının tekliflerinin medyanı ürünün fiyatına yakın mı (0.6x-1.6x)?
     Değilse sayfa yanlış varyanttır (ör. aynı adlı pahalı özel seri)."""
@@ -299,19 +331,7 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
         lo, hi = min(prices), max(prices)
         position = {"low": lo, "high": hi, "this": this_price, "sites": len(prices),
                     "pct": round((this_price - lo) / (hi - lo) * 100) if hi > lo else 50}
-    priced = sorted((m for m in market if m.get("price") and not m.get("outlier")), key=lambda m: m["price"])
-    market_summary = None
-    if priced:
-        cheapest = priced[0]
-        n = len(priced)
-        median = priced[n // 2]["price"] if n % 2 else (priced[n // 2 - 1]["price"] + priced[n // 2]["price"]) / 2
-        market_summary = {
-            "offers": n, "sites": len({m["site"] for m in priced}),
-            "cheapest": {k: cheapest.get(k) for k in ("site", "seller", "price", "url")},
-            "median": round(median, 2),
-            "this_vs_cheapest_pct": round((this_price - cheapest["price"]) / cheapest["price"] * 100, 1) if this_price else None,
-            "by_kind": {k: sum(1 for m in priced if m.get("source_kind") == k) for k in ("origin", "marketplace", "comparison", "store")},
-        }
+    market_summary = summarize_market(market, this_price)
     await _emit(emit, "market_ready", sites=len(market), competitors=len(comp_rows),
                 reviews=len(reviews), questions=len(questions))
 

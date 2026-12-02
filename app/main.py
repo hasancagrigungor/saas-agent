@@ -391,6 +391,33 @@ async def kit_sections(job_id: str, request: Request):
     return templates.TemplateResponse(request, "_sections.html", {"k": job.result, "media": job.result.get("media")})
 
 
+def kit_stages(k: dict) -> list[dict]:
+    """Katalogdaki 'Bu kit nasıl hazırlandı' adımları: kitin kendi kayıtlarından sayılar."""
+    log = k.get("fetch_log") or []
+    ok = [f for f in log if any(a.get("ok") for a in f.get("attempts") or [])]
+    via = {}
+    for f in ok:
+        prov = next(a["provider"] for a in f["attempts"] if a.get("ok"))
+        via[prov] = via.get(prov, 0) + 1
+    origin_via = next((m.get("via") for m in k.get("market") or [] if m.get("origin")), None)
+    i = k.get("insights") or {}
+    media = k.get("media") or {}
+    names = {"scrapedo": "Scrape.do", "playwright": "tarayıcı", "apify": "Apify"}
+    return [
+        {"title": "Ürün sayfası", "value": "✓", "detail": f"canlı çekildi · {names.get(origin_via, origin_via or '—')}"},
+        {"title": "Web araması", "value": str(len(k.get("voice_sources") or []) + len(k.get("competitors") or [])),
+         "detail": "Wiro · şikâyet kaynağı ve rakip"},
+        {"title": "Canlı sayfa", "value": str(len(ok)),
+         "detail": " · ".join(f"{n} {names.get(p, p)}" for p, n in via.items()) or "—"},
+        {"title": "Çıkarım", "value": f"{len(k.get('reviews') or [])} yorum",
+         "detail": f"{len(k.get('questions') or [])} soru · {len(k.get('market') or [])} fiyat · Wiro"},
+        {"title": "Analiz ve metin", "value": f"{len(i.get('praises') or [])}+{len(i.get('complaints') or [])}",
+         "detail": "övgü + şikâyet, başlık, açıklama · Wiro"},
+        {"title": "Görsel ve video", "value": ("2" if media.get("video") else "1" if media.get("image") else "0"),
+         "detail": "fal · sahne" + (f" + {media['video'].get('duration_s')} sn video" if media.get("video") else "")},
+    ]
+
+
 @app.get("/kit/{job_id}/pdf")
 async def kit_pdf(job_id: str, request: Request):
     """Tek tıkla PDF: aynı bölümler, video kapak görseli ve linkiyle."""
@@ -398,13 +425,15 @@ async def kit_pdf(job_id: str, request: Request):
     if not job.result or not job.result.get("ok"):
         raise HTTPException(409, "Kit henüz hazır değil.")
     link = str(request.base_url).rstrip("/") + f"/kit/{job.id}"
-    html = templates.get_template("print.html").render(
-        k=job.result, media=job.result.get("media"), link=link, logo_data=_LOGO_PRINT,
-        created=time.strftime("%d.%m.%Y %H:%M", time.localtime(job.created_at)),
+    kit = pipeline.refresh_market_view(job.result)
+    html = templates.get_template("catalog.html").render(
+        k=kit, media=job.result.get("media"), link=link, logo_data=_LOGO_PRINT,
+        created=time.strftime("%d.%m.%Y", time.localtime(job.created_at)),
+        stages=kit_stages(job.result), people=_inf_people(job),
     )
     svc: Services = request.app.state.services
     try:
-        pdf = await html_to_pdf(svc.playwright, html)
+        pdf = await html_to_pdf(svc.playwright, html, full_bleed=True)
     except Exception as e:
         raise HTTPException(500, f"PDF oluşturulamadı: {type(e).__name__}")
     name = slugify_filename((job.result.get("product") or {}).get("name") or "urun")

@@ -124,3 +124,15 @@ def test_chat_waits_for_kit():
         assert c.post("/api/kits/kit1/chat", json={"message": ""}).status_code == 422
     finally:
         c.__exit__(None, None, None)
+
+
+def test_catalog_pdf_template_renders_all_pages():
+    from app.main import kit_stages, templates
+    from app.pipeline import refresh_market_view
+    k = refresh_market_view(RESULT)
+    html = templates.get_template("catalog.html").render(k=k, media=RESULT["media"], link="http://x/kit/kit1",
+                                                         logo_data="data:image/png;base64,AA", created="02.12.2026",
+                                                         stages=kit_stages(RESULT), people=None)
+    assert html.count('<section class="page') == 6
+    for needle in ("Piyasada nerede duruyor?", "Neden alıyorlar", "Gerçek fotoğraftan", "Bu kit nasıl hazırlandı", "2.399 TL"):
+        assert needle in html, needle

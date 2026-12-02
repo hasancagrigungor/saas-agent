@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import ipaddress
+import logging
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from urllib.parse import urlparse
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
+
+from .config import get_settings
+from .extract.structured import extract_product, simplify_text
+from .services import Services
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+templates = Jinja2Templates(directory="app/templates")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.services = Services(get_settings())
+    await app.state.services.startup()
+    yield
+    await app.state.services.shutdown()
+
+
+app = FastAPI(title="Satış Kiti Ajanı", lifespan=lifespan)
+
+
+# ---------- basit IP rate limit (salondaki herkes deneyebilir) ----------
+_hits: dict[str, deque] = defaultdict(deque)
+
+
+def rate_limit(request: Request) -> None:
+    limit = get_settings().rate_limit_per_hour
+    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (
+        request.client.host if request.client else "?"
+    )
+    now = time.time()
+    q = _hits[ip]
+    while q and now - q[0] > 3600:
+        q.popleft()
+    if len(q) >= limit:
+        raise HTTPException(429, "Saatlik deneme limitine ulaştınız, biraz sonra tekrar deneyin.")
+    q.append(now)
+
+
+class FetchIn(BaseModel):
+    url: str
+
+
+def _check_url(url: str) -> str:
+    url = url.strip()
+    p = urlparse(url)
+    if p.scheme not in ("http", "https") or not p.netloc:
+        raise HTTPException(400, "Geçerli bir http(s) ürün linki girin.")
+    host = p.hostname or ""
+    # SSRF koruması: iç ağ adreslerine istek atma
+    try:
+        ip = ipaddress.ip_address(host)
+        internal = ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+    except ValueError:
+        internal = host == "localhost" or host.endswith((".local", ".internal", ".localhost"))
+    if internal:
+        raise HTTPException(400, "Bu adres desteklenmiyor.")
+    return url
+
+
+@app.get("/", response_class=HTMLResponse)
+async def index(request: Request):
+    return templates.TemplateResponse(request, "index.html")
+
+
+@app.post("/api/fetch")
+async def api_fetch(body: FetchIn, request: Request):
+    """Tek bir sayfayı zincirle çeker. Şimdilik test ve demo log'u için."""
+    rate_limit(request)
+    url = _check_url(body.url)
+    svc: Services = request.app.state.services
+    res = await svc.fetch_chain.fetch(url)
+    out = res.summary()
+    if res.ok:
+        r = res.result
+        out["final_url"] = r.final_url
+        out["elapsed_ms"] = r.elapsed_ms
+        out["product"] = r.meta.get("product") or extract_product(r.html)
+        out["text_preview"] = simplify_text(r.html, 1500)
+        out["html_len"] = len(r.html)
+    return out
+
+
+@app.get("/admin/health")
+async def health(request: Request, refresh: bool = False):
+    svc: Services = request.app.state.services
+    if refresh:
+        await svc.apify.refresh_limits()
+    s = svc.settings
+    return {
+        "fetch_chain": s.fetch_chain_list,
+        "scrapedo": bool(s.scrapedo_token),
+        "wiro": bool(s.wiro_api_key),
+        "fal": bool(s.fal_key),
+        "apify_tokens": svc.apify.health(),
+    }

@@ -1,0 +1,34 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    scrapedo_token: str = ""
+    apify_tokens: str = ""  # virgülle ayrılmış
+    wiro_api_key: str = ""
+    wiro_api_secret: str = ""
+    fal_key: str = ""
+
+    fetch_chain: str = "scrapedo,playwright,apify"
+    scrapedo_timeout: float = 60
+    playwright_timeout: float = 45
+    apify_timeout: float = 120
+    apify_page_actor: str = "apify/rag-web-browser"
+
+    rate_limit_per_hour: int = 10
+
+    @property
+    def apify_token_list(self) -> list[str]:
+        return [t.strip() for t in self.apify_tokens.split(",") if t.strip()]
+
+    @property
+    def fetch_chain_list(self) -> list[str]:
+        return [p.strip() for p in self.fetch_chain.split(",") if p.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

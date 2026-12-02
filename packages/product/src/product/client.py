@@ -33,7 +33,7 @@ def _config(api_key: str | None, base_url: str | None) -> tuple[str | None, str]
 
 
 def _headers(api_key: str | None, extra: dict | None) -> dict:
-    h = {"User-Agent": "productkit-python/0.1", "Accept": "application/json"}
+    h = {"User-Agent": "produck-python/0.1", "Accept": "application/json"}
     if api_key:
         h["Authorization"] = f"Bearer {api_key}"
     h.update(extra or {})

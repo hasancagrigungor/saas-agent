@@ -1,15 +1,15 @@
-# productkit
+# produck
 
 Satış Kiti API için Python istemcisi, komut satırı aracı ve MCP sunucusu.
 Ürün linkini verin; rakip fiyatları, müşteri şikâyet/övgüleri, satın alma öncesi soruları ve satışa hazır listing metnini alın.
 
-> PyPI'da `product` adı başka bir projeye ait olduğu için paket **`productkit`** adıyla yayınlanır; içe aktarma adı `product`'tır.
+> PyPI'da `product` adı başka bir projeye ait olduğu için paket **`produck`** adıyla yayınlanır; içe aktarma adı `product`'tır.
 
 ## Kurulum
 
 ```bash
-pip install productkit            # istemci + CLI
-pip install "productkit[mcp]"     # + MCP sunucusu
+pip install produck            # istemci + CLI
+pip install "produck[mcp]"     # + MCP sunucusu
 ```
 
 ## Anahtarsız kullanım
@@ -46,8 +46,8 @@ product pdf <kit_id> -o kit.pdf
 ## MCP sunucusu
 
 ```bash
-uvx --from "productkit[mcp]" product-mcp                    # stdio, anahtarsız
-PRODUCT_API_KEY=sk_live_... PRODUCT_API_URL=https://produck.tr uvx --from "productkit[mcp]" product-mcp
+uvx --from "produck[mcp]" product-mcp                    # stdio, anahtarsız
+PRODUCT_API_KEY=sk_live_... PRODUCT_API_URL=https://produck.tr uvx --from "produck[mcp]" product-mcp
 ```
 
 Araçlar: `create_sales_kit`, `get_sales_kit`, `sample_sales_kit`, `list_sales_kits`; istem: `sales_kit`.
@@ -59,7 +59,7 @@ Claude Desktop (`claude_desktop_config.json`):
   "mcpServers": {
     "satis-kiti": {
       "command": "uvx",
-      "args": ["--from", "productkit[mcp]", "product-mcp"],
+      "args": ["--from", "produck[mcp]", "product-mcp"],
       "env": { "PRODUCT_API_URL": "https://produck.tr", "PRODUCT_API_KEY": "" }
     }
   }

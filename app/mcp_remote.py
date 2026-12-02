@@ -4,7 +4,7 @@ claude.ai > Ayarlar > Bağlayıcılar > "Özel bağlayıcı ekle" ile URL girile
 Kimlik doğrulama yok = demo modu. Claude Code / API'de `Authorization: Bearer sk_live_...`
 başlığı gönderilirse canlı moda geçer.
 
-Araçlar productkit paketindekiyle aynıdır; istemci bu uygulamaya ağa çıkmadan (ASGI) bağlanır.
+Araçlar produck paketindekiyle aynıdır; istemci bu uygulamaya ağa çıkmadan (ASGI) bağlanır.
 """
 from __future__ import annotations
 

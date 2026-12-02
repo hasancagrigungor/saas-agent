@@ -40,7 +40,7 @@ claude plugin marketplace add hasancagrigungor/saas-agent
 claude plugin install satis-kiti@satis-kiti
 ```
 
-Eklenti MCP sunucusunu `uvx --from productkit[mcp] product-mcp` ile başlatır ve şu ortam değişkenlerini okur: `PRODUCT_API_URL`, `PRODUCT_API_KEY` (boşsa demo).
+Eklenti MCP sunucusunu `uvx --from produck[mcp] product-mcp` ile başlatır ve şu ortam değişkenlerini okur: `PRODUCT_API_URL`, `PRODUCT_API_KEY` (boşsa demo).
 
 Kullanım: `/satis-kiti:kit https://www.hepsiburada.com/...`
 
@@ -53,7 +53,7 @@ Kullanım: `/satis-kiti:kit https://www.hepsiburada.com/...`
   "mcpServers": {
     "satis-kiti": {
       "command": "uvx",
-      "args": ["--from", "productkit[mcp]", "product-mcp"],
+      "args": ["--from", "produck[mcp]", "product-mcp"],
       "env": { "PRODUCT_API_URL": "https://produck.tr", "PRODUCT_API_KEY": "sk_live_..." }
     }
   }
@@ -84,9 +84,9 @@ curl -s https://produck.tr/v1/kits/<id>?since=0                       # durum + 
 
 Durumlar: `running` → `text_ready` (metin hazır, medya sürüyor) → `done` | `failed`.
 
-## productkit'i PyPI'a yayınlama
+## produck paketini PyPI'a yayınlama
 
-`product` adı PyPI'da başka bir projeye ait; dağıtım adı `productkit`, içe aktarma adı `product`.
+`product` adı PyPI'da başka bir projeye ait; dağıtım adı `produck`, içe aktarma adı `product`.
 
 ```bash
 cd packages/product

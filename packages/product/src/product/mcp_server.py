@@ -1,7 +1,7 @@
 """Satış Kiti MCP sunucusu.
 
 Yerel (stdio), Claude Desktop / Claude Code için:
-    uvx --from "productkit[mcp]" product-mcp
+    uvx --from "produck[mcp]" product-mcp
     PRODUCT_API_KEY=sk_... PRODUCT_API_URL=https://... product-mcp
 
 Uzak (HTTP) sürüm Satış Kiti sunucusunun /mcp adresinde aynı araçlarla çalışır
@@ -22,7 +22,7 @@ try:
     from mcp.server.mcpserver import Context, MCPServer
     from mcp.types import ToolAnnotations
 except ImportError as e:  # pragma: no cover
-    raise SystemExit("MCP için: pip install 'productkit[mcp]'") from e
+    raise SystemExit("MCP için: pip install 'produck[mcp]'") from e
 
 # ctx -> async with ... as (client, public_base_url)
 ClientFactory = Callable[[Context | None], AbstractAsyncContextManager[tuple[AsyncProduct, str]]]

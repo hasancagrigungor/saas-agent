@@ -3,8 +3,8 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-# "product" adı PyPI'da başka bir projeye ait; dağıtım adı productkit, import adı product.
-name = "productkit"
+# "product" adı PyPI'da başka bir projeye ait; dağıtım adı produck, import adı product.
+name = "produck"
 version = "0.1.0"
 description = "Satış Kiti API istemcisi, CLI ve MCP sunucusu: ürün linkinden rakip fiyatı, müşteri sesi ve listing metni."
 readme = "README.md"

@@ -48,7 +48,7 @@
   {% set su = pl.sales or {} %}
   {% set base_row = (pl.rows|selectattr("is_base")|list or [None])[0] %}
   <div class="kpis">
-    <div class="kpi"><div class="kl">Tahmini aylık satış</div><div class="kv" id="pc_units">{% if su.monthly_units %}{{ "{:,}".format(su.monthly_units[0]).replace(",", ".") }}–{{ "{:,}".format(su.monthly_units[1]).replace(",", ".") }}{% else %}—{% endif %}</div><div class="ks">adet · {{ su.basis or "sinyal yok" }}</div></div>
+    <div class="kpi"><div class="kl">Tahmini aylık satış</div><div class="kv" id="pc_units">{% if su.monthly_units %}{{ "{:,}".format(su.monthly_units[0]).replace(",", ".") }}–{{ "{:,}".format(su.monthly_units[1]).replace(",", ".") }}{% else %}—{% endif %}</div><div class="ks">adet · {{ su.basis or "sinyal yok" }}{% if su.confidence %} · <span class="pill {{ 'good' if su.confidence == 'orta' else 'warn' }}">güven: {{ su.confidence }}</span>{% endif %}</div></div>
     <div class="kpi"><div class="kl">Bu sayfa</div><div class="kv">{{ pl.base_platform or "Kendi sitesi" }}</div><div class="ks">{{ pl.base_price|tl }}</div></div>
     <div class="kpi"><div class="kl">Değerlendirme</div><div class="kv">{{ (pl.review_count|int) if pl.review_count else "—" }}</div><div class="ks">toplam yorum/puan</div></div>
     <div class="kpi"><div class="kl">Kategori</div><div class="kv" style="font-size:16px">{{ pl.category or "—" }}</div><div class="ks">komisyon araması için</div></div>
@@ -82,6 +82,7 @@
     <ul class="bul small">{% for a in su.assumptions or [] %}<li>{{ a }}</li>{% endfor %}
       <li>Ciro, tahmini aylık adet × platform fiyatıdır; diğer platformlarda aynı talep varsayılmıştır.</li>
       <li>Komisyonlar KDV hariç kategori oranlarıdır; kampanya, kargo ve iade maliyetleri dahil değildir.</li></ul>
+    {% if su.sources %}<div class="src" style="margin-top:6px">Değerlendirme sayısı kaynakları: {% for u in su.sources %}<a href="{{ u }}" target="_blank" rel="noopener">↗ {{ u|host }}</a>{% endfor %}</div>{% endif %}
     {% if su.signals %}<p class="small muted" style="margin:8px 0 0">Sayfadaki sinyaller: {% for key, v in su.signals.items() %}{{ {"recent_buyers": "son dönemde alan", "favorites": "favori", "in_carts": "sepette"}.get(key, key) }}: {{ v.count|int if v is mapping else v|int }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
     {% if pl.error %}<p class="small" style="color:var(--warn);margin:8px 0 0">Not: {{ pl.error }}</p>{% endif %}
   </div>
@@ -125,6 +126,38 @@
       </tbody>
     </table></div>
   </div>
+  {% set feed_people = recs if recs else (people.influencers or []) %}
+  {% set ns = namespace(n=0) %}{% for r in feed_people %}{% set ns.n = ns.n + (r.posts or [])|length %}{% endfor %}
+  {% if ns.n %}
+  <div class="card">
+    <h2>📸 İşbirliği paylaşımları <span class="muted small" style="font-weight:400">önerilen hesapların #reklam / işbirliği ve en çok etkileşim alan gönderileri</span></h2>
+    <div class="igfeed">
+    {% for r in feed_people %}{% for po in (r.posts or [])[:2] %}
+      <article class="igpost">
+        <header><span class="igava">{{ r.handle[:1]|upper }}</span>
+          <span class="ighead"><a href="https://www.instagram.com/{{ r.handle }}/" target="_blank" rel="noopener"><b>{{ r.handle }}</b></a>
+            <span class="igsub">{% if po.is_ad %}Ücretli ortaklık{% if r.past_collabs or r.worked_with %} · {{ ((r.past_collabs or r.worked_with) or [])|join(", ") }}{% endif %}{% else %}{{ "{:,}".format(r.followers).replace(",", ".") if r.followers else "" }} takipçi{% endif %}</span></span>
+          {% if po.is_ad %}<span class="pill accent">#reklam</span>{% endif %}</header>
+        <a class="igmedia" href="{{ po.url }}" target="_blank" rel="noopener">
+          <img src="{{ po.image }}" alt="@{{ r.handle }} gönderisi" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('noimg')">
+          <span class="igfallback">Görsel Instagram'da açılır ↗</span>
+          {% if po.type == "video" %}<span class="igplay">▶{% if po.views %} {{ "{:,}".format(po.views).replace(",", ".") }}{% endif %}</span>{% endif %}
+        </a>
+        <div class="igbar"><span>♡</span><span>💬</span><span>➤</span><span class="igsave">🔖</span></div>
+        <div class="igmetrics">
+          {% if po.likes is not none %}<b>{{ "{:,}".format(po.likes).replace(",", ".") }} beğenme</b>{% else %}<b>beğeni sayısı gizli</b>{% endif %}
+          {% if po.comments is not none %} · {{ "{:,}".format(po.comments).replace(",", ".") }} yorum{% endif %}
+          {% if po.views %} · {{ "{:,}".format(po.views).replace(",", ".") }} görüntülenme{% endif %}
+          {% if r.engagement_pct %}<span class="igeng">etkileşim %{{ r.engagement_pct }}</span>{% endif %}
+        </div>
+        {% if po.caption %}<p class="igcapt"><b>{{ r.handle }}</b> {{ po.caption }}</p>{% endif %}
+        <footer>{% if po.timestamp %}{{ po.timestamp[:10] }} · {% endif %}<a href="{{ po.url }}" target="_blank" rel="noopener">Instagram'da aç ↗</a></footer>
+      </article>
+    {% endfor %}{% endfor %}
+    </div>
+    <p class="small muted" style="margin:10px 0 0">Görseller Instagram'dan doğrudan yüklenir; bağlantı süresi dolduysa "Instagram'da aç" ile açılır. Paylaşımlar kalıcı saklanmaz.</p>
+  </div>
+  {% endif %}
   {% if plan.campaigns %}
   <div class="grid g2">
     {% for c in plan.campaigns %}

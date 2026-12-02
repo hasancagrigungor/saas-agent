@@ -233,7 +233,8 @@ def _parse_date(s) -> datetime | None:
         return None
 
 
-def estimate_sales(review_count: float | None, reviews: list[dict], signals: dict) -> dict:
+def estimate_sales(review_count: float | None, reviews: list[dict], signals: dict, source: str | None = None,
+                   confidence: str | None = None) -> dict:
     """Aylık satış adedi aralığı ve varsayımlar. Hiç sinyal yoksa None aralık döner."""
     assumptions, basis = [], None
     lo = hi = None
@@ -256,8 +257,8 @@ def estimate_sales(review_count: float | None, reviews: list[dict], signals: dic
             assumptions.append(f"Örnek {len(dated)} yorumun {len(recent)} tanesi son 30 günde; toplam {int(review_count or len(dated))} yoruma ölçeklendi.")
         elif review_count:
             monthly_reviews = review_count / LIFETIME_MONTHS
-            basis = "toplam yorum sayısı"
-            assumptions.append(f"Toplam {int(review_count)} değerlendirmenin {LIFETIME_MONTHS} aya eşit yayıldığı varsayıldı "
+            basis = f"toplam yorum sayısı · {source}" if source else "toplam yorum sayısı"
+            assumptions.append(f"Toplam {int(review_count)} değerlendirmenin{(' (' + source + ')') if source else ''} {LIFETIME_MONTHS} aya eşit yayıldığı varsayıldı "
                                f"(yorum tarihleri yetersiz; ürün daha yeniyse satış daha yüksektir).")
         else:
             return {"monthly_units": None, "basis": None, "assumptions": ["Yorum sayısı ya da satış sinyali bulunamadı."],
@@ -265,7 +266,10 @@ def estimate_sales(review_count: float | None, reviews: list[dict], signals: dic
         lo, hi = monthly_reviews / REVIEW_RATE[1], monthly_reviews / REVIEW_RATE[0]
         assumptions.append(f"Alıcıların %{int(REVIEW_RATE[0]*100)}–%{int(REVIEW_RATE[1]*100)}'inin yorum bıraktığı varsayıldı.")
     assumptions.append("Kalibre edilmemiş sezgisel tahmindir; gerçek satış verisi yerine geçmez.")
-    return {"monthly_units": [round(lo), round(hi)], "basis": basis, "assumptions": assumptions, "signals": signals}
+    if confidence is None:
+        confidence = "orta" if basis == "sayfadaki satın alma sinyali" or basis == "son 30 gün yorum hızı" else "düşük"
+    return {"monthly_units": [round(lo), round(hi)], "basis": basis, "assumptions": assumptions, "signals": signals,
+            "confidence": confidence}
 
 
 # ---------- fiyat ve ciro ----------
@@ -309,6 +313,71 @@ def build_table(base_platform: str | None, base_price: float | None, rates: list
     return rows
 
 
+REVIEWS_SYSTEM = """Türkiye pazaryerlerini araştırıyorsun. Web'de ara.
+Verilen ürünün (aynı model) Trendyol, Hepsiburada, Amazon Türkiye ve n11'deki ürün sayfalarında görünen
+değerlendirme/yorum sayısını ve ortalama puanını bul. Ayrıca aynı kategorideki benzer ürünlerin tipik
+değerlendirme sayısını (medyan) tahmin et. Görmediğin sayıyı yazma; bilmiyorsan null.
+Sadece JSON: {"listings": [{"platform": "Trendyol", "review_count": 1234, "rating": 4.5, "url": "https://..."}],
+ "category_typical_review_count": 300}"""
+
+
+async def resolve_review_count(wiro: WiroClient, kit: dict, model: str) -> tuple[float | None, str | None, str, list]:
+    """Satış tahmini için değerlendirme sayısı: 5 kademeli yedek senaryo.
+    Döner: (sayı, kaynak açıklaması, güven, kaynak linkleri)."""
+    p = kit.get("product") or {}
+    market = kit.get("market") or []
+    origin = next((m for m in market if m.get("origin")), {})
+    # 1) bu sayfa
+    own = max([x for x in (origin.get("review_count"), p.get("review_count"), p.get("rating_count")) if x] or [0])
+    if own:
+        return own, None, "orta", []
+    # 2) aynı ürünün diğer satıcıları (site başına en büyük, toplam)
+    by_site: dict[str, float] = {}
+    for m in market:
+        if not m.get("origin") and m.get("review_count") and m.get("same_product") != "no":
+            by_site[m.get("site") or "?"] = max(by_site.get(m.get("site") or "?", 0), m["review_count"])
+    if by_site:
+        return sum(by_site.values()), f"diğer satıcılar: {', '.join(by_site)}", "düşük", []
+    # 3) pazaryeri arama taraması (Arama & Rekabet)
+    ref_counts, all_counts = [], []
+    for srch in ((kit.get("ranking") or {}).get("searches") or []):
+        for it in srch.get("items") or []:
+            if it.get("review_count"):
+                all_counts.append(it["review_count"])
+                if it.get("is_reference") == "yes":
+                    ref_counts.append(it["review_count"])
+    if ref_counts:
+        return max(ref_counts), "pazaryeri aramasında aynı ürün", "düşük", []
+    # 4) Wiro web araması: pazaryerlerindeki değerlendirme sayıları
+    typical = None
+    if wiro.enabled:
+        try:
+            res = await wiro.llm(model, f"Ürün: {p.get('name')} (marka: {p.get('brand') or '?'})\nKategori: {kit.get('category') or ''}",
+                                 system=REVIEWS_SYSTEM, web_search=True, thinking="low", timeout=120)
+            d = res.json() if isinstance(res.json(), dict) else {}
+            per: dict[str, float] = {}
+            links = []
+            for li in d.get("listings") or []:
+                n = li.get("review_count") if isinstance(li, dict) else None
+                if isinstance(n, (int, float)) and 0 < n < 5_000_000:
+                    per[str(li.get("platform"))] = max(per.get(str(li.get("platform")), 0), n)
+                    if isinstance(li.get("url"), str) and li["url"].startswith("http"):
+                        links.append(li["url"])
+            if per:
+                return sum(per.values()), f"web araması: {', '.join(per)}", "düşük", links
+            t = d.get("category_typical_review_count")
+            typical = t if isinstance(t, (int, float)) and 0 < t < 1_000_000 else None
+        except WiroError:
+            pass
+    # 5) kategori medyanı (arama sonuçları ya da web tahmini)
+    if all_counts:
+        all_counts.sort()
+        return all_counts[len(all_counts) // 2], "kategori medyanı (arama sonuçları)", "çok düşük", []
+    if typical:
+        return typical, "kategori tipik değeri (web tahmini)", "çok düşük", []
+    return None, None, "yok", []
+
+
 async def compute(wiro: WiroClient, kit: dict, origin_text: str = "", model: str = "google/gemini-3-8-flash") -> dict:
     p = kit.get("product") or {}
     pos = kit.get("price_position") or {}
@@ -317,9 +386,13 @@ async def compute(wiro: WiroClient, kit: dict, origin_text: str = "", model: str
     origin = next((m for m in kit.get("market") or [] if m.get("origin")), {})
     base_platform = platform_of(origin.get("url") or "") or platform_of(kit.get("url") or "")
     base_price = origin.get("price") or pos.get("this") or p.get("price")
-    review_count = origin.get("review_count") or p.get("review_count")
     signals = kit.get("sales_signals") or sales_signals(origin_text)
-    sales = estimate_sales(review_count, kit.get("reviews") or [], signals)
+    review_count, rc_source, rc_conf, rc_links = (None, None, None, [])
+    if not signals.get("recent_buyers"):
+        review_count, rc_source, rc_conf, rc_links = await resolve_review_count(wiro, kit, model)
+    sales = estimate_sales(review_count, kit.get("reviews") or [], signals, source=rc_source,
+                           confidence=rc_conf if rc_source else None)
+    sales["sources"] = rc_links
     table = build_table(base_platform, base_price, rates, pos.get("low"), pos.get("high"), sales.get("monthly_units"))
     return {"category": category, "base_platform": base_platform, "base_price": base_price,
             "review_count": review_count, "sales": sales, "rows": table, "error": err, "computed_at": time.time()}

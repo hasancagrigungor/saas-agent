@@ -62,7 +62,7 @@ def commercial_only(people: list[dict]) -> list[dict]:
         evidence = isinstance(p.get("evidence_url"), str) and p["evidence_url"].startswith("http")
         if evidence or p.get("is_business") or p.get("verified"):
             keep.append({k: p.get(k) for k in ("handle", "niche", "worked_with", "evidence_url", "approx_followers",
-                                                "followers", "avg_likes", "engagement_pct", "suspicious", "source")})
+                                                "followers", "avg_likes", "engagement_pct", "suspicious", "source", "posts")})
     return keep
 
 
@@ -177,6 +177,34 @@ def is_suspicious(followers: int | None, engagement_pct: float | None) -> bool:
     return followers >= 50000 and engagement_pct < 0.05
 
 
+def _nonneg(v) -> int | None:
+    """Instagram gizli beğenide -1 döner: gizli = bilinmiyor."""
+    n = _num(v)
+    return n if n is not None and n >= 0 else None
+
+
+def _post_card(post: dict, handle: str | None = None) -> dict | None:
+    """Instagram akış kartı için gönderi özeti: görsel, tür, metrikler, kısa açıklama (kişi bilgisi yok)."""
+    url = post.get("url") or (f"https://www.instagram.com/p/{post['shortCode']}/" if post.get("shortCode") else None)
+    img = post.get("displayUrl") or (post.get("images") or [None])[0]
+    if not url or not img:
+        return None
+    cap = " ".join(str(post.get("caption") or "").split())
+    views = post.get("videoViewCount") or post.get("videoPlayCount")
+    return {"url": url, "image": img, "type": "video" if (post.get("type") == "Video" or views) else "image",
+            "likes": _nonneg(post.get("likesCount")), "comments": _nonneg(post.get("commentsCount")), "views": _nonneg(views),
+            "caption": cap[:180] + ("…" if len(cap) > 180 else ""), "timestamp": post.get("timestamp"),
+            "is_ad": bool(AD_TAGS.search(cap)) or bool(post.get("isSponsored") or post.get("paidPartnership")),
+            "owner": handle or _clean_handle(post.get("ownerUsername"))}
+
+
+def pick_posts(posts: list[dict], handle: str, limit: int = 3) -> list[dict]:
+    """Önce reklam/işbirliği gönderileri, sonra en çok beğenilenler."""
+    cards = [c for c in (_post_card(p, handle) for p in posts or []) if c]
+    cards.sort(key=lambda c: (not c["is_ad"], -(c["likes"] or 0)))
+    return cards[:limit]
+
+
 def collabs_from_posts(brand_handle: str, posts: list[dict]) -> list[dict]:
     """Marka hesabının reklam etiketli gönderilerinde etiketlenen ya da anılan hesaplar."""
     found: dict[str, dict] = {}
@@ -249,8 +277,11 @@ async def _hashtag_creators(pool: ApifyPool, tags: list[str], brands: list[str])
         owner = _clean_handle(post.get("ownerUsername"))
         if not owner or not AD_TAGS.search(cap) or any(owner.replace(".", "").replace("_", "").startswith(k) for k in brand_keys):
             continue
-        found.setdefault(owner, {"handle": owner, "worked_with": [b for b in brands if b and _slug(b) in cap.lower().replace(" ", "")][:3],
-                                 "evidence_url": post.get("url"), "source": "instagram"})
+        entry = found.setdefault(owner, {"handle": owner, "worked_with": [b for b in brands if b and _slug(b) in cap.lower().replace(" ", "")][:3],
+                                         "evidence_url": post.get("url"), "source": "instagram", "posts": []})
+        card = _post_card(post, owner)
+        if card and len(entry["posts"]) < 3:
+            entry["posts"].append(card)
     return list(found.values())
 
 
@@ -301,6 +332,10 @@ async def enrich_with_apify(pool: ApifyPool, data: dict, max_brands: int = 4, ma
             prof = by_h.get(p["handle"])
             if prof and _usable_profile(prof, MIN_CREATOR_FOLLOWERS):
                 p.update(_profile_summary(prof))
+                # hashtag'den gelen reklam gönderileri önce, sonra hesabın kendi son gönderilerinden
+                own = pick_posts(prof.get("latestPosts") or [], p["handle"])
+                seen_urls = {c["url"] for c in p.get("posts") or []}
+                p["posts"] = ((p.get("posts") or []) + [c for c in own if c["url"] not in seen_urls])[:3]
                 kept.append(p)
         people = kept
     data["brands"] = brands or [b for b in data["brands"] if b.get("source") == "web"][:0]
@@ -317,7 +352,8 @@ async def recommend(wiro: WiroClient, kit: dict, data: dict, model: str) -> tupl
         "sikayetler": [x.get("title") for x in i.get("complaints") or []],
         "rakipler": [c.get("name") for c in kit.get("competitors") or []],
         "marka_hesaplari": data.get("brands"),
-        "influencerlar": [x for x in data.get("influencers") or [] if not x.get("suspicious")],
+        "influencerlar": [{k: v for k, v in x.items() if k != "posts"} for x in data.get("influencers") or []
+                          if not x.get("suspicious")],
     }
     try:
         res = await wiro.llm(model, f"VERİ: {ctx}", system=RECO_SYSTEM, schema=RECO_SCHEMA,
@@ -333,7 +369,7 @@ async def recommend(wiro: WiroClient, kit: dict, data: dict, model: str) -> tupl
         h = _clean_handle(r.get("handle"))
         if h in known and not known[h].get("suspicious"):  # sadece bulunan, şüpheli olmayan hesaplar
             recs.append({**r, "handle": h, **{k: known[h].get(k) for k in
-                         ("followers", "avg_likes", "engagement_pct", "evidence_url", "approx_followers", "source")}})
+                         ("followers", "avg_likes", "engagement_pct", "evidence_url", "approx_followers", "source", "posts")}})
     out["recommendations"] = recs
     for c in out.get("campaigns") or []:
         tags = [t if t.startswith("#") else "#" + t for t in c.get("hashtags") or []]

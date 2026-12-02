@@ -93,3 +93,35 @@ def test_normalize_platform_dict_format():
                           "hepsiburada": {"rate_pct": 18}, "n11": {"rate_pct": 15}}, "category": "Termos"}
     got = {r["platform"]: r["rate_pct"] for r in pc.normalize_rates(data)}
     assert got == {"Trendyol": 16.0, "Amazon": 15, "Hepsiburada": 18, "n11": 15}
+
+
+
+async def test_review_count_fallbacks(tmp_path, monkeypatch):
+    monkeypatch.setenv("KITS_DB_PATH", str(tmp_path / "k.db"))
+    w = WiroClient("")
+    # 2) diğer satıcılar
+    kit = {"product": {"name": "PS5 kol"}, "market": [{"origin": True, "url": "https://mediamarkt.com.tr/x"},
+           {"site": "teknosa.com", "review_count": 120, "same_product": "yes"}, {"site": "akakce.com", "review_count": 80}]}
+    n, src, conf, _ = await pc.resolve_review_count(w, kit, "m")
+    assert n == 200 and src.startswith("diğer satıcılar") and conf == "düşük"
+    # 3) arama taraması
+    kit = {"product": {}, "market": [], "ranking": {"searches": [{"items": [
+        {"review_count": 900, "is_reference": "yes"}, {"review_count": 30, "is_reference": "no"}]}]}}
+    assert (await pc.resolve_review_count(w, kit, "m"))[:2] == (900, "pazaryeri aramasında aynı ürün")
+    # 5) kategori medyanı
+    kit = {"product": {}, "market": [], "ranking": {"searches": [{"items": [
+        {"review_count": 10}, {"review_count": 50}, {"review_count": 400}]}]}}
+    assert (await pc.resolve_review_count(w, kit, "m"))[:3] == (50, "kategori medyanı (arama sonuçları)", "çok düşük")
+
+
+async def test_review_count_from_web_search(tmp_path, monkeypatch):
+    monkeypatch.setenv("KITS_DB_PATH", str(tmp_path / "k.db"))
+    ans = {"listings": [{"platform": "Trendyol", "review_count": 5400, "url": "https://trendyol.com/x"},
+                        {"platform": "Hepsiburada", "review_count": 2100, "url": "https://hepsiburada.com/y"}]}
+
+    def handler(req):
+        return httpx.Response(200, json={"result": True, "tasklist": [{"id": "1", "status": "task_postprocess_end",
+                                                                       "pexit": "0", "debugoutput": json.dumps(ans)}]})
+    w = WiroClient("K", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    n, src, conf, links = await pc.resolve_review_count(w, {"product": {"name": "DualSense"}, "market": []}, "m")
+    assert n == 7500 and "web araması" in src and len(links) == 2

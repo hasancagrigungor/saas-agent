@@ -146,3 +146,26 @@ def test_suspicious_engagement_flagged():
     assert inf.is_suspicious(20000, 5.0) is False
     assert inf.is_suspicious(None, None) is False
     assert inf._profile_summary({"followersCount": 1000, "latestPosts": [{"likesCount": 900}]})["suspicious"] is True
+
+
+def test_pick_posts_prefers_ad_posts_then_likes():
+    posts = [{"url": "u1", "displayUrl": "i1", "caption": "güzel gün", "likesCount": 900},
+             {"url": "u2", "displayUrl": "i2", "caption": "Termos #işbirliği", "likesCount": 50, "type": "Video", "videoViewCount": 12000},
+             {"url": "u3", "displayUrl": "i3", "caption": "kahve", "likesCount": 300},
+             {"url": "u4", "caption": "görselsiz", "likesCount": 5000}]
+    got = inf.pick_posts(posts, "dag.ali")
+    assert [p["url"] for p in got] == ["u2", "u1", "u3"]  # reklam önce, görselsiz atlanır
+    assert got[0]["type"] == "video" and got[0]["views"] == 12000 and got[0]["is_ad"]
+
+
+def test_feed_cards_render_in_tab():
+    from app.main import templates
+    k = {"ok": True, "influencers": {"brands": [], "plan": {"insights": [], "campaigns": []},
+                                      "counts": {"influencers": 1, "recommendations": 1}, "apify_used": True, "errors": {}}}
+    people = {"influencers": [], "recommendations": [{"handle": "dag.ali", "tier": "micro", "why_fit": "x", "past_collabs": ["Stanley"],
+              "format": "reels", "followers": 20000, "engagement_pct": 5.0,
+              "posts": [{"url": "https://instagram.com/p/a", "image": "https://cdn/x.jpg", "type": "video", "likes": 1234,
+                         "comments": 56, "views": 12000, "caption": "Kampta termos #işbirliği", "timestamp": "2026-11-20T10:00", "is_ad": True}]}]}
+    html = templates.get_template("_panes.html").render(k=k, media=None, inf_people=people)
+    assert "İşbirliği paylaşımları" in html and "1.234 beğenme" in html and "12.000 görüntülenme" in html
+    assert "Ücretli ortaklık · Stanley" in html and 'referrerpolicy="no-referrer"' in html

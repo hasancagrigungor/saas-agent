@@ -170,3 +170,21 @@
 .kvkk { margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
 
 .design .dstage > * { flex-shrink: 0; }
+/* Influencer: Instagram akış kartları */
+.igfeed { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.igpost { background: #fff; border: 1px solid #dbdbdb; border-radius: 8px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; color: #111; display: flex; flex-direction: column; }
+.igpost header { display: flex; align-items: center; gap: 9px; padding: 10px 12px; }
+.igpost .igava { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(45deg, #f9ce34, #ee2a7b, #6228d7); color: #fff; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 2px #fff; flex: none; }
+.igpost .ighead { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 13px; line-height: 1.25; }
+.igpost .ighead a { color: #111; } .igpost .igsub { font-size: 11.5px; color: #737373; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.igpost .igmedia { position: relative; display: block; aspect-ratio: 4 / 5; background: #efefef; overflow: hidden; }
+.igpost .igmedia img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.igpost .igfallback { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; color: #737373; font-size: 13px; }
+.igpost .igmedia.noimg img { display: none; } .igpost .igmedia.noimg .igfallback { display: flex; }
+.igpost .igplay { position: absolute; right: 10px; bottom: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; }
+.igpost .igbar { display: flex; gap: 14px; padding: 9px 12px 2px; font-size: 20px; } .igpost .igsave { margin-left: auto; }
+.igpost .igmetrics { padding: 2px 12px; font-size: 13px; }
+.igpost .igeng { float: right; font-size: 11.5px; color: #737373; }
+.igpost .igcapt { padding: 4px 12px 0; margin: 0; font-size: 13px; line-height: 1.4; color: #262626; }
+.igpost footer { padding: 6px 12px 12px; font-size: 11.5px; color: #8e8e8e; margin-top: auto; }
+.igpost footer a { color: #00376b; }

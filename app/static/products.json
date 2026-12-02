@@ -1,0 +1,92 @@
+[
+ {
+  "name": "Apple AirPods Pro 2. nesil",
+  "store": "Hepsiburada",
+  "url": "https://www.hepsiburada.com/apple-airpods-pro-2-nesil-magsafe-sarj-kutusu-usb-c-mtjv3tu-a-pm-HBC00004XM0O7",
+  "img": "/static/products/apple-airpods-pro-2-nesil.jpg"
+ },
+ {
+  "name": "Philips Airfryer XXL",
+  "store": "Trendyol",
+  "url": "https://www.trendyol.com/philips/premium-airfryer-xxl-rapid-air-teknolojisi-7-2-lt-1-4-kg-fat-removal-teknolojisi-hd9650-90-p-14262809",
+  "img": "/static/products/philips-airfryer-xxl.jpg"
+ },
+ {
+  "name": "La Roche-Posay Anthelios SPF50+",
+  "store": "Trendyol",
+  "url": "https://www.trendyol.com/la-roche-posay/anthelios-uvmune-400-invisible-fluid-tum-cilt-tipleri-icin-yuksek-koruma-spf50-yuz-gunes-kremi-50ml-p-5770567",
+  "img": "/static/products/la-roche-posay-anthelios-spf50.jpg"
+ },
+ {
+  "name": "LEGO Classic 10698",
+  "store": "Toyzz Shop",
+  "url": "https://www.toyzzshop.com/lego-classic-yaratici-yapim-kutusu-10698",
+  "img": null
+ },
+ {
+  "name": "Logitech MX Master 3S",
+  "store": "Amazon",
+  "url": "https://www.amazon.com.tr/Logitech-Performans-Kablosuz-Ergonomik-Bluetooth/dp/B07W5JKHFZ",
+  "img": null
+ },
+ {
+  "name": "Arzum Okka Minio",
+  "store": "Arzum",
+  "url": "https://www.arzum.com.tr/minio-turk-kahmaksorgul-2peu",
+  "img": "/static/products/arzum-okka-minio.jpg"
+ },
+ {
+  "name": "Royal Canin Sterilised 37",
+  "store": "Petlebi",
+  "url": "https://www.petlebi.com/kedi-urunleri/royal-canin-sterilised-37-kisirlastirilmis-kedi-mamasi-2kg.html",
+  "img": "/static/products/royal-canin-sterilised-37.jpg"
+ },
+ {
+  "name": "Sony DualSense PS5",
+  "store": "MediaMarkt",
+  "url": "https://www.mediamarkt.com.tr/tr/product/_sony-playstation-5-dualsense-controller-ios-kablolu-ve-kablosuz-oyun-kolu-beyaz-153347180.html",
+  "img": "/static/products/sony-dualsense-ps5.jpg"
+ },
+ {
+  "name": "Stanley Classic Termos 1 L",
+  "store": "Hepsiburada",
+  "url": "https://www.hepsiburada.com/stanley-classic-termos-1-l-yesil-pm-HBC00006Q7YW3",
+  "img": "/static/products/stanley-classic-termos-1-l.jpg"
+ },
+ {
+  "name": "Atomik Alışkanlıklar",
+  "store": "Kitapyurdu",
+  "url": "https://www.kitapyurdu.com/kitap/atomik-aliskanliklar/540793.html",
+  "img": "/static/products/atomik-aliskanliklar.jpg"
+ },
+ {
+  "name": "Xiaomi Robot Vacuum S10T",
+  "store": "Hepsiburada",
+  "url": "https://www.hepsiburada.com/xiaomi-mi-robot-vacuum-s10t-8000pa-akilli-robot-supurge-pm-HBC000034F8D5",
+  "img": "/static/products/xiaomi-robot-vacuum-s10t.jpg"
+ },
+ {
+  "name": "Domyos Yoga Matı 5 mm",
+  "store": "Decathlon",
+  "url": "https://www.decathlon.com.tr/p/yoga-mati-5-mm-kahverengi/_/R-p-360462",
+  "img": "/static/products/domyos-yoga-mati-5-mm.jpg"
+ },
+ {
+  "name": "Oral-B Pro 3 3500",
+  "store": "Amazon",
+  "url": "https://www.amazon.com.tr/Oral-B-Pro3-3500-Edilebilir-F%C4%B1r%C3%A7as%C4%B1-Hediyeli/dp/B09DGPF71X",
+  "img": null
+ },
+ {
+  "name": "Tefal Titanyum Tava 28 cm",
+  "store": "Trendyol",
+  "url": "https://www.trendyol.com/tefal/c38506-titanyum-2x-xl-force-tava-28-cm-p-102321755",
+  "img": "/static/products/tefal-titanyum-tava-28-cm.jpg"
+ },
+ {
+  "name": "JBL Flip 6",
+  "store": "Vatan",
+  "url": "https://www.vatanbilgisayar.com/jbl-flip6-bluetooth-hoparlor-siyah.html",
+  "img": "/static/products/jbl-flip-6.jpg"
+ }
+]

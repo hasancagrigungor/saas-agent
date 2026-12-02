@@ -36,7 +36,11 @@
         <p class="muted small" style="padding:0 12px">Henüz ürün yok. Yukarıya bir ürün linki yapıştır.</p>
       {% endfor %}
     </nav>
-    <div class="side-foot small muted">Wiro · Scrape.do · fal</div>
+    <a class="side-account {{ 'active' if account }}" href="/app/account">
+      <span class="acc-ava" id="sideava">🦆</span>
+      <span class="it"><span class="nm" id="sidename">Hesabım</span><span class="meta">Profil · kullanım · entegrasyonlar</span></span>
+      <span class="gear">⚙</span>
+    </a>
   </aside>
   <div class="gutter" id="gutter" role="separator" aria-orientation="vertical" aria-label="Kenar çubuğu genişliği" tabindex="0" title="Sürükle: genişlet / daralt · çift tık: gizle / göster"></div>
 
@@ -130,6 +134,56 @@
           <button class="btn primary" id="chatb">Gönder</button>
         </form>
         <p class="small muted" style="margin:6px 2px 0">Cevaplar sadece bu kitte canlı toplanan veriye dayanır · Wiro</p>
+      </section>
+    </div>
+    {% elif account %}
+    <header class="bar">
+      <div class="bar-title"><div class="crumb small muted">Produck</div><div class="ttl">Hesabım</div></div>
+      <div class="bar-actions"><span class="status-pill"><span class="dot done"></span>Deneme planı</span></div>
+    </header>
+    <nav class="tabs" id="atabs" role="tablist">
+      <button data-atab="profil" class="on">Profil</button>
+      <button data-atab="kullanim">Kullanım</button>
+      <button data-atab="entegrasyon">Entegrasyonlar</button>
+      <button data-atab="plan">Plan</button>
+    </nav>
+    <div class="content">
+      <section class="apane" data-apane="profil">
+        <div class="card">
+          <h2>Mağaza profili</h2>
+          <p class="small muted" style="margin:-6px 0 14px">Bu bilgiler Tasarım sekmesinde ve Instagram maketinde otomatik kullanılır. Giriş sistemi olmadığı için bu tarayıcıda saklanır.</p>
+          <div class="aform">
+            <label>Mağaza adı<input id="pf_store" maxlength="40" placeholder="Örn. Termos Dünyası"></label>
+            <label>Instagram kullanıcı adı<input id="pf_ig" maxlength="30" placeholder="magazan"></label>
+            <label>E-posta (bildirimler için)<input id="pf_mail" type="email" maxlength="80" placeholder="ornek@magaza.com"></label>
+            <label>Satış yaptığın pazaryeri<select id="pf_market"><option>Trendyol</option><option>Hepsiburada</option><option>Amazon</option><option>n11</option><option>Kendi sitem</option></select></label>
+            <label>Marka rengi<span class="colorrow"><input id="pf_color" type="color" value="#e8571c"><code id="pf_colorv">#e8571c</code></span></label>
+            <label>Varsayılan şablon<select id="pf_preset"><option value="krem">Krem</option><option value="turuncu">Turuncu</option><option value="vitrin">Vitrin</option><option value="pastel">Pastel</option><option value="sahne">Sahne</option></select></label>
+            <label>Varsayılan format<select id="pf_fmt"><option value="45">Dikey 4:5</option><option value="11">Kare 1:1</option></select></label>
+            <label>Metin tonu<select id="pf_tone"><option value="samimi">Samimi</option><option value="profesyonel">Profesyonel</option><option value="enerjik">Enerjik</option></select></label>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:14px">
+            <button class="btn primary" id="pf_save">Kaydet</button><span class="small muted" id="pf_msg"></span>
+          </div>
+        </div>
+      </section>
+      <section class="apane" data-apane="kullanim" hidden>
+        <div class="kpis" id="usage"><div class="kpi"><div class="kl">Yükleniyor…</div></div></div>
+        <div class="card"><h2>Son kitler</h2><div class="table-scroll"><table><thead><tr><th>Ürün</th><th>Durum</th><th class="num">Süre</th><th class="num">Wiro</th><th>Tarih</th></tr></thead><tbody id="usagerows"></tbody></table></div></div>
+      </section>
+      <section class="apane" data-apane="entegrasyon" hidden>
+        <div class="grid g2">
+          {% for name, desc, ok in integrations %}
+          <div class="card integ"><div class="ih"><b>{{ name }}</b>{% if ok is sameas true %}<span class="pill good">Bağlı</span>{% elif ok is sameas false %}<span class="pill bad">Bağlı değil</span>{% else %}<span class="pill">Yakında</span>{% endif %}</div><p class="small muted">{{ desc }}</p></div>
+          {% endfor %}
+        </div>
+      </section>
+      <section class="apane" data-apane="plan" hidden>
+        <div class="grid g3">
+          <div class="card"><h2>Deneme</h2><div class="stat">0 TL</div><p class="small muted">3 satış kiti · PDF · sohbet</p><span class="pill good">Mevcut plan</span></div>
+          <div class="card"><h2>Satıcı</h2><div class="stat">799 TL<span class="small muted"> / ay</span></div><p class="small muted">30 kit · tasarım ve Instagram · görsel ve video</p><button class="btn primary" disabled>Yakında</button></div>
+          <div class="card"><h2>Marka</h2><div class="stat">2.499 TL<span class="small muted"> / ay</span></div><p class="small muted">150 kit · API ve ekip · rakip takibi</p><button class="btn" disabled>Yakında</button></div>
+        </div>
       </section>
     </div>
     {% else %}
@@ -283,7 +337,50 @@ $("#chatq").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.prevent
 $("#chips").onclick = e => { if (e.target.tagName === "BUTTON") send(e.target.textContent); };
 {% endif %}
 </script>
-{% if job %}<script src="/static/design.js?v=1"></script>
+<script>
+// ---- hesap profili: bu tarayıcıda saklanır (giriş sistemi yok) ----
+(() => {
+  const $ = s => document.querySelector(s);
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  let pf = {}; try { pf = JSON.parse(store.get("produck.profile") || "{}"); } catch {}
+  window.PRODUCK_PROFILE = pf;
+  if (pf.store) { $("#sidename").textContent = pf.store; $("#sideava").textContent = pf.store.slice(0, 1).toUpperCase(); $("#sideava").classList.add("txt"); }
+  if (pf.color) document.documentElement.style.setProperty("--brand", pf.color);
+{% if account %}
+  const F = {store: "#pf_store", ig: "#pf_ig", mail: "#pf_mail", market: "#pf_market", color: "#pf_color", preset: "#pf_preset", fmt: "#pf_fmt", tone: "#pf_tone"};
+  for (const [k, sel] of Object.entries(F)) if (pf[k]) $(sel).value = pf[k];
+  $("#pf_colorv").textContent = $("#pf_color").value;
+  $("#pf_color").oninput = e => $("#pf_colorv").textContent = e.target.value;
+  $("#pf_save").onclick = () => {
+    const out = {}; for (const [k, sel] of Object.entries(F)) out[k] = $(sel).value.trim();
+    out.ig = out.ig.replace(/^@/, "").toLowerCase();
+    store.set("produck.profile", JSON.stringify(out)); $("#pf_msg").textContent = "Kaydedildi ✓";
+    if (out.store) { $("#sidename").textContent = out.store; $("#sideava").textContent = out.store.slice(0, 1).toUpperCase(); $("#sideava").classList.add("txt"); }
+    setTimeout(() => $("#pf_msg").textContent = "", 2000);
+  };
+  const showA = t => { document.querySelectorAll("#atabs button").forEach(b => b.classList.toggle("on", b.dataset.atab === t));
+    document.querySelectorAll(".apane").forEach(p => p.hidden = p.dataset.apane !== t); history.replaceState(null, "", "#" + t);
+    if (t === "kullanim") loadUsage(); };
+  $("#atabs").onclick = e => { if (e.target.dataset.atab) showA(e.target.dataset.atab); };
+  let loaded = false;
+  async function loadUsage() {
+    if (loaded) return; loaded = true;
+    const d = await (await fetch("/api/account/usage")).json();
+    const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    $("#usage").innerHTML = [["Toplam kit", d.total, `${d.done} hazır · ${d.failed} hata`], ["Ortalama süre", d.avg_seconds ? Math.round(d.avg_seconds) + " sn" : "—", "metin + görsel + video"],
+      ["Wiro maliyeti", "$" + (d.wiro_usd || 0).toFixed(2), "tüm kitler"], ["Bu ay", d.this_month, "plan limiti 3 (deneme)"]]
+      .map(([k, v, s]) => `<div class="kpi"><div class="kl">${k}</div><div class="kv">${v}</div><div class="ks">${s}</div></div>`).join("");
+    const L = {done: "Hazır", failed: "Hata", running: "Çalışıyor", text_ready: "Metin hazır"};
+    $("#usagerows").innerHTML = d.kits.map(k => `<tr><td><a href="/kit/${esc(k.id)}">${esc(k.name || k.url)}</a></td><td><span class="dot ${esc(k.status)}"></span> ${L[k.status] || esc(k.status)}</td>
+      <td class="num">${k.seconds ? Math.round(k.seconds) + " sn" : "—"}</td><td class="num">${k.wiro_usd != null ? "$" + k.wiro_usd.toFixed(3) : "—"}</td>
+      <td class="small muted">${new Date(k.created_at * 1000).toLocaleString("tr-TR", {dateStyle: "short", timeStyle: "short"})}</td></tr>`).join("")
+      || `<tr><td colspan="5" class="muted">Henüz kit yok.</td></tr>`;
+  }
+  showA((location.hash || "#profil").slice(1).replace(/[^a-z]/g, "") || "profil");
+{% endif %}
+})();
+</script>
+{% if job %}<script src="/static/design.js?v=2"></script>
 <script>if ((location.hash || "").slice(1) === "tasarim") window.ProduckDesign.init();</script>{% endif %}
 </body>
 </html>

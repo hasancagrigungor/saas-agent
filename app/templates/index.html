@@ -68,6 +68,30 @@ body { background: var(--bg); font-family: "Nunito", ui-sans-serif, system-ui, s
 @media (max-width: 980px) { .hero .lp { grid-template-columns: 1fr; min-height: 0; padding-top: 32px; } .hero h1 { font-size: 44px; }
   .mosaic { height: 420px; margin: 28px -16px 0; overflow: hidden; z-index: 1; } .mosaic .rot { inset: 30px -200px -40px -40px; } }
 @media (max-width: 560px) { .hero h1 { font-size: 36px; } .hero p.lead { font-size: 18px; } .cta { border-radius: 20px; flex-direction: column; padding: 8px; } .cta input { padding: 8px 6px; } }
+/* akan ürünler (hero) */
+.flow { position: relative; height: 640px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%); }
+.fcol { overflow: hidden; } .fcol:nth-child(2) { margin-top: -60px; }
+.ftrack { display: flex; flex-direction: column; gap: 18px; animation: flowup 46s linear infinite; }
+.fcol.down .ftrack { animation-name: flowdown; animation-duration: 54s; }
+.fcol:nth-child(3) .ftrack { animation-duration: 40s; }
+.flow:hover .ftrack { animation-play-state: paused; }
+@keyframes flowup { from { transform: translateY(0); } to { transform: translateY(calc(-50% - 9px)); } }
+@keyframes flowdown { from { transform: translateY(calc(-50% - 9px)); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .ftrack { animation: none !important; } }
+.pcard { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 8px; background: #fff; border-radius: 24px; padding: 10px 10px 14px; border: 2px solid #f3ebd9; box-shadow: 0 10px 26px -18px rgba(60,40,0,.35); transition: transform .15s, border-color .15s; }
+.pcard:hover, .pcard:focus-visible { transform: translateY(-3px) rotate(-1deg); border-color: var(--accent); }
+.pcard .pimg { background: var(--duck-soft); border-radius: 18px; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.pcard:nth-child(3n+2) .pimg { background: #ffe5d6; } .pcard:nth-child(3n) .pimg { background: #e9f4ec; }
+.pcard .pimg img { width: 82%; height: 82%; object-fit: contain; mix-blend-mode: multiply; }
+.pcard .pimg.noimg span { font-size: 48px; }
+.pcard .pname { font-weight: 800; font-size: 14.5px; line-height: 1.2; padding: 0 4px; color: var(--ink); }
+.pcard .pmeta { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; gap: 6px; }
+.pcard .store { font-size: 11.5px; font-weight: 800; background: var(--duck); color: var(--ink); padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.pcard .go { font-size: 11.5px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+.pcard.busy { opacity: .6; pointer-events: none; }
+@media (max-width: 980px) { .flow { height: 460px; margin-top: 24px; } }
+@media (max-width: 560px) { .flow { grid-template-columns: repeat(2, 1fr); height: 420px; } .fcol:nth-child(3) { display: none; } .pcard .go { display: none; } }
 /* bölümler */
 .logos { background: var(--ink); color: #fff; }
 .logos .lp { display: flex; justify-content: center; gap: 44px; align-items: center; padding: 22px 28px; flex-wrap: wrap; font-weight: 800; }
@@ -128,24 +152,20 @@ footer.f img { height: 30px; }
     </form>
     <p class="fine" data-msg><span>Kayıt gerekmez</span><span>Birkaç dakika</span><span>PDF + link</span></p>
   </div>
-  <div class="mosaic" aria-hidden="true"><div class="rot">
-    <div class="col">
-      <div class="tile"><div class="k">Senin fiyatın</div><div class="v">2.649 TL</div><div class="rb"><i></i></div><div class="s">14 satıcı arasında en uygun %30'da</div></div>
-      <div class="tile img play"><img src="/static/lp-scene-ps5.jpg" alt=""></div>
-      <div class="tile y2"><div class="k">Müşteri ne diyor</div><div class="q good">👍 Isı koruma süresi</div><div class="q good">👍 Sağlam gövde</div><div class="q bad">👎 Kargoda ezilme</div></div>
-    </div>
-    <div class="col">
-      <div class="tile w"><div class="igh"><b></b>stanley</div><div class="igp">Efsanevi ısı koruma<img src="/static/lp-cutout-termos.png" alt=""></div></div>
-      <div class="tile o"><div class="k">Rakipler</div><div class="v">4</div><div class="s">fiyatları canlı çekildi</div></div>
-      <div class="tile"><div class="cut"><img src="/static/logo-square.png" alt=""></div></div>
-      <div class="tile y2"><div class="k">✦ Sohbet</div><div class="bub me">Şikâyete cevap yaz</div><div class="bub">Yaşadığın sorun için üzgünüz…</div></div>
-    </div>
-    <div class="col">
-      <div class="tile o"><div class="k">Yeni başlık</div><div class="q" style="font-size:16px">Stanley Classic 1 L · Gün boyu sıcak</div></div>
-      <div class="tile w"><div class="cut"><img src="/static/lp-cutout-termos.png" alt=""></div><div class="s" style="text-align:center">fal · arka plan kaldırıldı</div></div>
-      <div class="tile"><div class="k">Kaynak</div><div class="v">23</div><div class="s">sayfa canlı tarandı</div></div>
-    </div>
-  </div></div>
+  <div class="flow" aria-label="Örnek ürünler: birine tıkla, kitini oluşturalım">
+    {% set cols = [products[0::3], products[1::3], products[2::3]] %}
+    {% for col in cols %}
+    <div class="fcol {{ 'down' if loop.index == 2 }}"><div class="ftrack">
+      {% for rep in range(2) %}{% for p in col %}
+      <button class="pcard" data-url="{{ p.url }}" {% if rep %}aria-hidden="true" tabindex="-1"{% endif %} title="{{ p.name }} için kit oluştur">
+        <span class="pimg {{ 'noimg' if not p.img }}">{% if p.img %}<img src="{{ p.img }}" alt="" loading="lazy">{% else %}<span>🦆</span>{% endif %}</span>
+        <span class="pname">{{ p.name }}</span>
+        <span class="pmeta"><span class="store">{{ p.store }}</span><span class="go">Kit oluştur →</span></span>
+      </button>
+      {% endfor %}{% endfor %}
+    </div></div>
+    {% endfor %}
+  </div>
 </div></section>
 
 <div class="logos"><div class="lp"><span>Çalışma motoru</span><b>Wiro</b><b>Scrape.do</b><b>fal</b><span>canlı veri · kişisel veri yok</span></div></div>
@@ -219,6 +239,14 @@ document.querySelectorAll("form[data-go]").forEach(f => f.onsubmit = async e => 
     const r = await fetch("/api/jobs", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({url: f.querySelector("input").value})});
     const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.status); location.href = d.kit_url;
   } catch (err) { if (msg) { msg.textContent = err.message; msg.style.color = "var(--bad)"; } b.disabled = false; b.textContent = "Kiti oluştur"; }
+});
+// akan ürün kartları: tıklayınca o ürünün kitini başlat
+document.querySelectorAll(".pcard").forEach(c => c.onclick = async () => {
+  c.classList.add("busy"); const go = c.querySelector(".go"); if (go) go.textContent = "Başlatılıyor…";
+  try {
+    const r = await fetch("/api/jobs", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({url: c.dataset.url})});
+    const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.status); location.href = d.kit_url;
+  } catch (err) { c.classList.remove("busy"); if (go) go.textContent = "Tekrar dene"; const m = document.querySelector("[data-msg]"); if (m) { m.textContent = err.message; m.style.color = "var(--bad)"; } }
 });
 </script>
 </body>

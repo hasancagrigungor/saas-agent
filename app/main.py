@@ -72,6 +72,13 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Produck Satış Kiti", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
+# Ana sayfada akan örnek ürünler (buildathon test ürünleri; fotoğraflar app/static/products)
+try:
+    import json as _json
+    _PRODUCTS = _json.loads(Path("app/static/products.json").read_text(encoding="utf-8"))
+except (OSError, ValueError):
+    _PRODUCTS = []
+
 # PDF set_content ile render edilir (göreli URL yok): logo veri URI olarak gömülür
 _LOGO_PRINT = "data:image/png;base64," + base64.b64encode(Path("app/static/logo-horizontal-print.png").read_bytes()).decode()
 
@@ -117,7 +124,7 @@ def _check_url(url: str) -> str:
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    return templates.TemplateResponse(request, "index.html")
+    return templates.TemplateResponse(request, "index.html", {"products": _PRODUCTS})
 
 
 def _job_or_404(request: Request, job_id: str):
@@ -132,6 +139,27 @@ async def workspace_home(request: Request):
     """Çalışma alanı: solda ürünler, sağda seçili ürün yok (yeni kit başlat)."""
     return templates.TemplateResponse(request, "workspace.html",
                                       {"job": None, "recent": request.app.state.jobs.recent(40)})
+
+
+@app.get("/app/account", response_class=HTMLResponse)
+async def account_page(request: Request):
+    """Hesabım: çalışma alanı düzeninde profil, kullanım, entegrasyonlar, plan."""
+    s = request.app.state.services.settings
+    integrations = [
+        ("Wiro", "Ajanın beyni: web araması, çıkarım, analiz, metin ve sohbet.", bool(s.wiro_api_key)),
+        ("Scrape.do", "Ürün, satıcı, yorum ve şikâyet sayfalarının canlı çekimi.", bool(s.scrapedo_token)),
+        ("fal", "Arka plan kaldırma, kullanım sahnesi görseli ve video.", bool(s.fal_key)),
+        ("Instagram", "Tasarımı doğrudan hesabına paylaş (Meta Business hesabı gerekir).", None),
+        ("Trendyol mağazası", "Ürünlerini mağazandan otomatik içe aktar.", None),
+        ("Hepsiburada mağazası", "Fiyat değişimlerini takip et ve uyarı al.", None),
+    ]
+    return templates.TemplateResponse(request, "workspace.html", {
+        "job": None, "account": True, "integrations": integrations, "recent": request.app.state.jobs.recent(40)})
+
+
+@app.get("/api/account/usage")
+async def account_usage(request: Request):
+    return request.app.state.jobs.usage()
 
 
 @app.get("/kit/{job_id}", response_class=HTMLResponse)

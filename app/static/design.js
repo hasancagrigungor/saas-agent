@@ -152,7 +152,16 @@
       else if (m.source_image) { S.product = await load(`/api/kits/${JOB}/source-image`); S.productSrc = "source"; }
     } catch (e) { msg("Ürün fotoğrafı yüklenemedi."); }
     if (m.image?.url) { try { S.scene = await load(m.image.url); } catch (e) {} }
-    setFormat("45"); syncInputs(); draw();
+    // Hesabım > Profil ayarları (bu tarayıcıda): kullanıcı adı, marka rengi, varsayılan şablon ve format
+    const pf = window.PRODUCK_PROFILE || {};
+    if (pf.ig) $("#iguser").value = pf.ig;
+    if (pf.store) { S.brand = S.brand || pf.store; $("#dbrand").value = S.brand; $("#igava").textContent = pf.store.slice(0, 1).toUpperCase(); }
+    if (pf.preset && PRESETS[pf.preset] && !(pf.preset === "sahne" && !S.scene)) {
+      Object.assign(S, JSON.parse(JSON.stringify(PRESETS[pf.preset])));
+      document.querySelectorAll("[data-preset]").forEach(b => b.classList.toggle("on", b.dataset.preset === pf.preset));
+    }
+    if (pf.color) { PRESETS.krem.accent = pf.color; PRESETS.vitrin.accent = pf.color; PRESETS.sahne.accent = pf.color; if (S.accent !== "#1f1b16") S.accent = pf.color; }
+    setFormat(pf.fmt === "11" ? "11" : "45"); syncInputs(); draw();
     if (k.social) { social = k.social; S.headline = k.social.headline || S.headline; S.subline = k.social.subline || "";
       $("#dhead").value = S.headline; $("#dsub").value = S.subline; caption(k.social); draw(); $("#dsocial").textContent = "✦ Wiro ile yeniden yaz"; }
     else writeSocial(false);

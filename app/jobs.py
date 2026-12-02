@@ -107,6 +107,31 @@ class JobStore:
                         "image": r[5], "price": r[6] or r[7], "site": host})
         return out
 
+    def usage(self, limit: int = 30) -> dict:
+        """Hesabım > Kullanım: kit sayıları, ortalama süre, Wiro maliyeti, son kitler."""
+        with self._con() as con:
+            rows = con.execute(
+                """SELECT id, url, status, created_at, updated_at, json_extract(result, '$.product.name'),
+                          json_extract(result, '$.wiro_spent_usd')
+                   FROM kits WHERE id != 'demo' ORDER BY created_at DESC""").fetchall()
+        month_start = time.mktime(time.localtime()[:2] + (1, 0, 0, 0, 0, 0, -1))
+        kits = []
+        for r in rows:
+            status = self.jobs[r[0]].status if r[0] in self.jobs else (
+                "failed" if r[2] in ("running", "text_ready") else r[2])
+            kits.append({"id": r[0], "url": r[1], "status": status, "created_at": r[3],
+                         "seconds": (r[4] - r[3]) if status == "done" and r[4] else None,
+                         "name": r[5], "wiro_usd": r[6]})
+        done = [k for k in kits if k["status"] == "done"]
+        secs = [k["seconds"] for k in done if k["seconds"]]
+        return {
+            "total": len(kits), "done": len(done), "failed": sum(k["status"] == "failed" for k in kits),
+            "avg_seconds": sum(secs) / len(secs) if secs else None,
+            "wiro_usd": round(sum(k["wiro_usd"] or 0 for k in kits), 4),
+            "this_month": sum(k["created_at"] >= month_start for k in kits),
+            "kits": kits[:limit],
+        }
+
     def start(self, svc, url: str, runner) -> Job:
         """runner(svc, url, emit, on_text_ready) -> sonuç dict (pipeline.build_kit)."""
         job = Job(id=secrets.token_urlsafe(6), url=url)

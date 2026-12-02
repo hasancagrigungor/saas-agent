@@ -129,3 +129,23 @@
 .dactions { display: flex; gap: 8px; }
 .igcaptext { width: min(440px, 100%); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font: inherit; font-size: 13px; background: var(--surface); color: var(--text); }
 @media (max-width: 960px) { .design .dz { grid-template-columns: 1fr; } }
+
+/* ---- kenar çubuğu: hesap girişi ---- */
+.side-account { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none !important; border-left: 2px solid transparent; }
+.side-account:hover { background: var(--hover); }
+.side-account.active { background: var(--hover); border-left-color: var(--accent); }
+.side-account .it { min-width: 0; display: flex; flex-direction: column; flex: 1; }
+.side-account .nm { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-account .meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc-ava { width: 30px; height: 30px; border-radius: 4px; background: #fff4c7; display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 16px; border: 1px solid var(--line); }
+.acc-ava.txt { background: var(--brand, var(--accent)); color: #fff; font-weight: 800; font-size: 14px; border: 0; }
+.gear { color: var(--muted); font-size: 15px; }
+/* ---- hesap sayfası ---- */
+.aform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.aform label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.aform input, .aform select { padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font: inherit; font-size: 14px; color: var(--text); font-weight: 400; }
+.aform input[type="color"] { padding: 2px; width: 44px; height: 36px; }
+.colorrow { display: flex; align-items: center; gap: 10px; } .colorrow code { font-size: 13px; color: var(--text); }
+.integ .ih { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.integ p { margin: 0; }
+@media (max-width: 860px) { .aform { grid-template-columns: 1fr; } .side .side-account { display: none; } .side.open .side-account { display: flex; } }

@@ -3,7 +3,7 @@
 # Kullanım: ./deploy/deploy.sh   (proje kökünden)
 # Not: çalışan işler (video üretimi) yeniden başlatmada yarıda kalır; demo sırasında çalıştırmayın.
 set -euo pipefail
-HOST="${PRODUCK_HOST:-root@31.42.127.28}"
+HOST="${PRODUCK_HOST:-root@135.126.16.161}"
 KEY="${PRODUCK_KEY:-$HOME/.ssh/produck_vps}"
 SSH="ssh -i $KEY -o BatchMode=yes"
 

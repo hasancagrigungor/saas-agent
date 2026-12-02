@@ -107,3 +107,10 @@ def test_sdk_against_app_in_demo_mode(client):
     assert p.sample()["id"] == "demo"
     with pytest.raises(Exception):
         p.get_kit("yok")
+
+
+def test_remote_mcp_rejects_get_and_delete(client):
+    c, _ = client
+    for m in ("GET", "DELETE"):
+        r = c.request(m, "/mcp", headers={"Accept": "text/event-stream"})
+        assert r.status_code == 405 and r.headers["allow"] == "POST"

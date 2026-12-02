@@ -6,6 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     KEYSTORE_PATH=/data/keys.db KITS_DB_PATH=/data/kits.db
 
 COPY requirements.txt .
+COPY packages ./packages
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app

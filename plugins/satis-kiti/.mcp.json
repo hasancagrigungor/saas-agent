@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "satis-kiti": {
+      "command": "uvx",
+      "args": ["--from", "productkit[mcp]", "product-mcp"],
+      "env": {
+        "PRODUCT_API_URL": "${PRODUCT_API_URL:-https://produck.tr}",
+        "PRODUCT_API_KEY": "${PRODUCT_API_KEY:-}"
+      }
+    }
+  }
+}

@@ -50,10 +50,16 @@ templates.env.filters["role"] = lambda r: ROLE_TR.get(r, r)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from . import mcp_remote
+    from .api_v1 import demo_job
+
     app.state.services = Services(get_settings())
     app.state.jobs = JobStore()
+    demo = demo_job()
+    app.state.jobs.jobs[demo.id] = demo  # /kit/demo ve /v1/demo anahtarsız çalışsın
     await app.state.services.startup()
-    yield
+    async with mcp_remote.run(app):
+        yield
     await app.state.jobs.shutdown()
     await app.state.services.shutdown()
 
@@ -248,3 +254,13 @@ async def health(request: Request, refresh: bool = False):
         "apify_tokens": svc.apify.health(),
         "keystore": keystore.masked(),
     }
+
+
+# ---------- v1 API ve uzak MCP (yukarıdaki yardımcıları kullanır, bu yüzden en sonda) ----------
+from starlette.routing import Route  # noqa: E402
+
+from .api_v1 import router as v1_router  # noqa: E402
+from .mcp_remote import MCPEndpoint  # noqa: E402
+
+app.include_router(v1_router)
+app.router.routes.append(Route("/mcp", MCPEndpoint(), methods=["GET", "POST", "DELETE"]))

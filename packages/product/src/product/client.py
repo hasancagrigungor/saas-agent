@@ -12,7 +12,7 @@ from typing import Any, Callable
 
 import httpx
 
-DEFAULT_BASE_URL = "http://localhost:8000"
+DEFAULT_BASE_URL = "https://produck.tr"
 DONE = ("done", "failed")
 TEXT_READY = ("text_ready", "done", "failed")
 

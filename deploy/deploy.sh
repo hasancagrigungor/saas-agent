@@ -14,7 +14,7 @@ rsync -az --delete -e "$SSH" \
 
 $SSH "$HOST" 'set -e
 chown -R produck:produck /opt/produck/app
-sudo -u produck /opt/produck/venv/bin/pip install -q -r /opt/produck/app/requirements.txt
+cd /opt/produck/app && sudo -u produck /opt/produck/venv/bin/pip install -q -r requirements.txt
 systemctl restart produck
 sleep 3
 systemctl is-active produck

@@ -1,0 +1,7 @@
+{
+  "name": "satis-kiti",
+  "version": "0.1.0",
+  "description": "Pazaryeri ürün linkinden Satış Kiti: rakip fiyatları, müşteri şikâyet/övgüleri, satın alma öncesi sorular, listing metni, görsel ve video.",
+  "author": { "name": "HasanCagriGungor" },
+  "keywords": ["ecommerce", "marketplace", "sales-kit", "mcp"]
+}

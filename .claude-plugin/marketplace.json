@@ -1,0 +1,15 @@
+{
+  "name": "satis-kiti",
+  "owner": { "name": "HasanCagriGungor" },
+  "metadata": { "description": "Satış Kiti: ürün linkinden rakip fiyatı, müşteri sesi ve listing metni." },
+  "plugins": [
+    {
+      "name": "satis-kiti",
+      "source": "./plugins/satis-kiti",
+      "description": "Satış Kiti MCP araçları, /kit komutu ve kullanım becerisi",
+      "version": "0.1.0",
+      "category": "productivity",
+      "keywords": ["ecommerce", "marketplace", "trendyol", "hepsiburada", "listing"]
+    }
+  ]
+}

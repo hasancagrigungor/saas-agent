@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     apify_page_actor: str = "apify/rag-web-browser"
 
     rate_limit_per_hour: int = 10
+    # true: anahtarsız API/MCP istekleri de gerçek kit üretir (IP limitiyle). false: örnek kit döner
+    demo_live: bool = False
 
     @property
     def apify_token_list(self) -> list[str]:

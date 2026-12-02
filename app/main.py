@@ -17,6 +17,8 @@ from pydantic import BaseModel, Field
 
 from .config import get_settings
 from . import keystore, pipeline
+from .chat import ChatStore
+from .chat import answer as chat_answer
 from .jobs import JobStore
 from .pdf import html_to_pdf
 from .search.sources import slug as slugify_filename
@@ -55,6 +57,7 @@ async def lifespan(app: FastAPI):
 
     app.state.services = Services(get_settings())
     app.state.jobs = JobStore()
+    app.state.chats = ChatStore()
     demo = demo_job()
     app.state.jobs.jobs[demo.id] = demo  # /kit/demo ve /v1/demo anahtarsız çalışsın
     await app.state.services.startup()
@@ -112,7 +115,7 @@ def _check_url(url: str) -> str:
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    return templates.TemplateResponse(request, "index.html", {"recent": request.app.state.jobs.recent(8)})
+    return templates.TemplateResponse(request, "index.html")
 
 
 def _job_or_404(request: Request, job_id: str):
@@ -122,10 +125,63 @@ def _job_or_404(request: Request, job_id: str):
     return job
 
 
+@app.get("/app", response_class=HTMLResponse)
+async def workspace_home(request: Request):
+    """Çalışma alanı: solda ürünler, sağda seçili ürün yok (yeni kit başlat)."""
+    return templates.TemplateResponse(request, "workspace.html",
+                                      {"job": None, "recent": request.app.state.jobs.recent(40)})
+
+
 @app.get("/kit/{job_id}", response_class=HTMLResponse)
 async def kit_page(job_id: str, request: Request):
-    """Paylaşılabilir Satış Kiti dashboard'u (linki açan herkes görür)."""
-    return templates.TemplateResponse(request, "kit.html", {"job": _job_or_404(request, job_id)})
+    """Paylaşılabilir Satış Kiti: VS Code düzeni (solda ürünler, sağda sekmeler + sohbet)."""
+    job = _job_or_404(request, job_id)
+    return templates.TemplateResponse(request, "workspace.html",
+                                      {"job": job, "recent": request.app.state.jobs.recent(40)})
+
+
+@app.get("/kit/{job_id}/panes", response_class=HTMLResponse)
+async def kit_panes(job_id: str, request: Request):
+    job = _job_or_404(request, job_id)
+    k = job.result if job.result and job.result.get("ok") else None
+    return templates.TemplateResponse(request, "_panes.html", {"k": k, "media": (k or {}).get("media")})
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+
+_chat_hits: dict[str, deque] = defaultdict(deque)
+
+
+@app.get("/api/kits/{job_id}/chat")
+async def chat_list(job_id: str, request: Request):
+    _job_or_404(request, job_id)
+    return {"messages": request.app.state.chats.list(job_id)}
+
+
+@app.post("/api/kits/{job_id}/chat")
+async def chat_send(job_id: str, body: ChatIn, request: Request):
+    """Kit verisi üzerinden soru-cevap (Wiro). Kit linkini açan herkes sohbeti görür."""
+    job = _job_or_404(request, job_id)
+    if not job.result or not job.result.get("ok"):
+        raise HTTPException(409, "Kit hazır olunca sohbet açılır.")
+    ip = request.client.host if request.client else "?"
+    q, now = _chat_hits[ip], time.time()
+    while q and now - q[0] > 3600:
+        q.popleft()
+    if len(q) >= 60:
+        raise HTTPException(429, "Saatlik sohbet limitine ulaştınız.")
+    q.append(now)
+    svc: Services = request.app.state.services
+    store = request.app.state.chats
+    history = store.list(job_id)
+    text, err = await chat_answer(svc.wiro, job.result, history, body.message, model=svc.settings.wiro_model)
+    if err:
+        raise HTTPException(502, f"Cevap üretilemedi ({err}).")
+    store.add(job_id, "user", body.message)
+    store.add(job_id, "assistant", text)
+    return {"answer": text}
 
 
 @app.get("/kit/{job_id}/sections", response_class=HTMLResponse)

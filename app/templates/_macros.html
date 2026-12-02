@@ -1,0 +1,217 @@
+{# Satış Kiti bölüm makroları: çalışma ekranı sekmeleri ve PDF aynı makroları kullanır. #}
+{% macro head(k, media) %}
+{% set i = k.insights or {} %}
+{% set p = k.product or {} %}
+{% set pos = k.price_position %}
+<div class="card">
+  <div class="row">
+    {% if media and media.source_image %}<img class="hero-img" src="{{ media.source_image }}" alt="">{% endif %}
+    <div>
+      <div class="muted small">{{ k.category or "Ürün" }}{% if p.brand %} · {{ p.brand }}{% endif %}</div>
+      <h1>{{ p.name or "Ürün" }}</h1>
+      {% if i.summary %}<p style="margin:6px 0 0">{{ i.summary }}</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro market(k, media) %}
+{% set i = k.insights or {} %}
+{% set p = k.product or {} %}
+{% set pos = k.price_position %}
+<div class="card" id="pazar">
+  <h2>📊 Pazar kartı</h2>
+  <div class="grid g3" style="margin-bottom:8px">
+    <div><div class="muted small">Bu sayfadaki fiyat</div><div class="stat">{{ pos.this|tl if pos else (p.price|tl) }}</div></div>
+    <div><div class="muted small">Piyasa aralığı</div><div class="stat">{% if pos %}{{ pos.low|tl }} – {{ pos.high|tl }}{% else %}—{% endif %}</div></div>
+    <div><div class="muted small">Fiyatı bulunan kaynak</div><div class="stat">{{ pos.sites if pos else 0 }}</div></div>
+  </div>
+  {% if pos and pos.high > pos.low %}
+  <div class="range">
+    <span class="lbl lo">{{ pos.low|tl }}</span><span class="lbl hi">{{ pos.high|tl }}</span>
+    <span class="dot" style="left:{{ pos.pct }}%"></span><span class="lbl me" style="left:{{ pos.pct }}%">bu ürün</span>
+  </div>
+  {% endif %}
+  {% if i.market_insight %}
+    <p style="margin:0 0 6px"><b>{{ i.market_insight.position }}</b></p>
+    <p style="margin:0 0 6px">{{ i.market_insight.insight }}</p>
+    <p class="muted" style="margin:0 0 12px">💡 {{ i.market_insight.price_advice }}</p>
+  {% endif %}
+  <div class="table-scroll"><table>
+    <thead><tr><th>Kaynak</th><th>Satıcı</th><th class="num">Fiyat</th><th>Stok</th><th>Veri</th></tr></thead>
+    <tbody>
+    {% for m in k.market %}
+      <tr class="{{ 'origin' if m.origin }}">
+        <td><a href="{{ m.url }}" target="_blank" rel="noopener">{{ m.site }}</a>{% if m.origin %} <span class="pill accent">bu sayfa</span>{% endif %}</td>
+        <td>{{ m.seller or "—" }}</td>
+        <td class="num">{{ m.price|tl }}{% if m.old_price %}<br><s class="muted small">{{ m.old_price|tl }}</s>{% endif %}{% if m.outlier %}<br><span class="pill warn">uç değer</span>{% endif %}</td>
+        <td>{% if m.in_stock is sameas true %}<span class="pill good">Var</span>{% elif m.in_stock is sameas false %}<span class="pill bad">Yok</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="small muted">{{ m.via }}{% if m.price_source %} · {{ m.price_source }}{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">Fiyat bulunamadı.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endmacro %}
+
+{% macro competitors(k, media) %}
+{% set i = k.insights or {} %}
+{% set p = k.product or {} %}
+{% set pos = k.price_position %}
+{% if k.competitors %}
+<div class="card" id="rakipler">
+  <h2>🥊 Rakipler <span class="muted small" style="font-weight:400">{{ k.use_case or "" }}</span></h2>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Ürün</th><th class="num">Fiyat</th><th>Neden karşılaştırılıyor</th><th>Artısı / eksisi</th></tr></thead>
+    <tbody>
+    {% for c in k.competitors %}
+      <tr>
+        <td><a href="{{ c.url }}" target="_blank" rel="noopener">{{ c.name }}</a></td>
+        <td class="num">{{ c.price|tl }}{% if c.match == "unsure" %}<br><span class="pill warn">eşleşme belirsiz</span>{% endif %}</td>
+        <td>{{ c.why_compared }}</td>
+        <td class="small"><span style="color:var(--good)">+ {{ c.advantage }}</span><br><span style="color:var(--bad)">− {{ c.disadvantage }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="muted small" style="margin:8px 0 0">Rakip fiyatları Akakçe'den canlı çekildi; en düşük teklif gösteriliyor.</p>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro voice(k, media) %}
+{% set i = k.insights or {} %}
+{% set p = k.product or {} %}
+{% set pos = k.price_position %}
+<div class="card" id="musteri">
+  <h2>🗣 Müşteri sesi
+    {% if i.source_count %}<span class="muted small" style="font-weight:400">{{ i.source_count.reviews }} yorum · {{ i.source_count.questions }} soru · {{ i.source_count.web }} web kaynağı</span>{% endif %}
+  </h2>
+  <div class="grid g2">
+    <div>
+      <h3>En çok övülen</h3>
+      {% for x in i.praises or [] %}
+        <div class="insight good">
+          <b>{{ x.title }}</b> <span class="pill good">{{ x.mentions }} kaynak</span>
+          <div class="small">{{ x.detail }}</div>
+          {% if x.quote %}<div class="quote">“{{ x.quote }}”</div>{% endif %}
+          <div class="src">{% for u in x.source_urls %}<a href="{{ u }}" target="_blank" rel="noopener">↗ {{ u|host }}</a>{% endfor %}</div>
+        </div>
+      {% else %}<p class="muted small">Övgü için yeterli yorum bulunamadı.</p>{% endfor %}
+    </div>
+    <div>
+      <h3>En çok şikâyet edilen</h3>
+      {% for x in i.complaints or [] %}
+        <div class="insight bad">
+          <b>{{ x.title }}</b> <span class="pill bad">{{ x.mentions }} kaynak</span>
+          <div class="small">{{ x.detail }}</div>
+          {% if x.quote %}<div class="quote">“{{ x.quote }}”</div>{% endif %}
+          {% if x.copy_fix %}<div class="small" style="margin-top:4px">✍ <b>Öneri:</b> {{ x.copy_fix }}</div>{% endif %}
+          <div class="src">{% for u in x.source_urls %}<a href="{{ u }}" target="_blank" rel="noopener">↗ {{ u|host }}</a>{% endfor %}</div>
+        </div>
+      {% else %}<p class="muted small">Şikâyet bulunamadı.</p>{% endfor %}
+    </div>
+  </div>
+  {% if i.pre_purchase_questions %}
+  <h3 style="margin-top:8px">Satın almadan önce sorulanlar</h3>
+  {% for q in i.pre_purchase_questions %}
+    <div class="insight q">
+      <b>{{ q.question }}</b>
+      <div class="small">{{ q.answer }}
+        {% if q.answer_basis == "seller_answer" %}<span class="pill good">satıcı cevabı</span>
+        {% elif q.answer_basis == "product_info" %}<span class="pill">ürün bilgisi</span>
+        {% else %}<span class="pill warn">cevap doğrulanmadı</span>{% endif %}</div>
+      <div class="src">{% for u in q.source_urls %}<a href="{{ u }}" target="_blank" rel="noopener">↗ {{ u|host }}</a>{% endfor %}</div>
+    </div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro copy_section(k, media) %}
+{% set i = k.insights or {} %}
+{% set p = k.product or {} %}
+{% set pos = k.price_position %}
+{% if i["copy"] %}
+<div class="card" id="metin">
+  <h2>✍ Ürün sayfası metni</h2>
+  <h3>Başlık</h3>
+  <div class="copybox"><p data-copy>{{ i["copy"].title }}</p><button class="btn cp noprint" onclick="cp(this)">Kopyala</button></div>
+  <h3 style="margin-top:14px">Kısa açıklama</h3>
+  <div class="copybox"><p data-copy>{{ i["copy"].short_description }}</p><button class="btn cp noprint" onclick="cp(this)">Kopyala</button></div>
+  {% if i["copy"].bullets %}
+  <h3 style="margin-top:14px">Öne çıkanlar</h3>
+  <div class="copybox"><ul class="bul" data-copy>{% for b in i["copy"].bullets %}<li>{{ b }}</li>{% endfor %}</ul><button class="btn cp noprint" onclick="cp(this)">Kopyala</button></div>
+  {% endif %}
+  {% if i["copy"].faq %}
+  <h3 style="margin-top:14px">En sık sorulan soru</h3>
+  <div class="copybox"><p data-copy><b>{{ i["copy"].faq.question }}</b><br>{{ i["copy"].faq.answer }}</p><button class="btn cp noprint" onclick="cp(this)">Kopyala</button></div>
+  <div class="src" style="margin-top:4px">{% for u in i["copy"].faq.source_urls or [] %}<a href="{{ u }}" target="_blank" rel="noopener">↗ {{ u|host }}</a>{% endfor %}</div>
+  {% endif %}
+  {% if i["copy"].keywords %}<p class="small muted" style="margin:12px 0 0">Anahtar kelimeler: {{ i["copy"].keywords|join(", ") }}</p>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro media_card(k, media) %}
+{% set i = k.insights or {} %}
+{% set p = k.product or {} %}
+{% set pos = k.price_position %}
+<div class="card media" id="medya">
+  <h2>🎨 Görsel ve video <span class="muted small" style="font-weight:400">fal · ürünün gerçek fotoğrafından</span></h2>
+  <div class="grid g3">
+    <div>
+      <h3>Orijinal fotoğraf</h3>
+      {% if media and media.source_image %}<img src="{{ media.source_image }}" alt="Orijinal ürün fotoğrafı" style="background:#fff">{% else %}<div class="ph">Fotoğraf yok</div>{% endif %}
+    </div>
+    <div>
+      <h3>Kullanım sahnesi</h3>
+      {% if media and media.image %}<a href="{{ media.image.url }}" target="_blank" rel="noopener"><img src="{{ media.image.url }}" alt="Kullanım sahnesi"></a>
+        {% if media.brief %}<p class="small muted" style="margin:6px 0 0">{{ media.brief.scene }}</p>{% endif %}
+      {% elif media and media.errors and media.errors.image %}<div class="ph">Görsel üretilemedi: {{ media.errors.image }}</div>
+      {% else %}<div class="ph">Görsel üretiliyor…</div>{% endif %}
+    </div>
+    <div>
+      <h3>Video{% if media and media.video %} · {{ media.video.duration_s }} sn{% endif %}</h3>
+      {% if media and media.video %}
+        <video class="noprint" src="{{ media.video.url }}" poster="{{ media.video.cover_image }}" controls playsinline loop muted autoplay></video>
+        <a class="printonly" href="{{ media.video.url }}"><img src="{{ media.video.cover_image }}" alt="Video kapağı"></a>
+        <p class="small" style="margin:6px 0 0"><a href="{{ media.video.url }}" target="_blank" rel="noopener">▶ Videoyu aç</a></p>
+        {% if media.brief and media.brief.voiceover %}<p class="small muted" style="margin:4px 0 0">🔊 {{ media.brief.voiceover }}</p>{% endif %}
+      {% elif media and media.errors and media.errors.video %}<div class="ph">Video üretilemedi: {{ media.errors.video }}</div>
+      {% else %}<div class="ph">Video üretiliyor (1–3 dk)…</div>{% endif %}
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro sources(k, media) %}
+{% set i = k.insights or {} %}
+{% set p = k.product or {} %}
+{% set pos = k.price_position %}
+<div class="card" id="kaynak">
+  <h2>🔗 Kaynak izi</h2>
+  <p class="small muted" style="margin:0 0 8px">Tüm veriler istek anında canlı çekildi. Yorum sahiplerinin adı ve profili alınmadı (KVKK).</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Sayfa</th><th>Rol</th><th>Durum</th></tr></thead>
+    <tbody>
+    {% for f in k.fetch_log %}
+      {% set okk = f.attempts|selectattr("ok")|list %}
+      <tr>
+        <td class="small"><a href="{{ f.url }}" target="_blank" rel="noopener">{{ f.url|truncate(80, true, "…") }}</a></td>
+        <td class="small">{{ f.role|role }}</td>
+        <td class="small">{% if okk %}<span class="pill good">{{ okk[0].provider }}</span>{% else %}<span class="pill bad">alınamadı</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if k.voice_sources %}
+  <p class="small" style="margin:10px 0 0"><b>Web'de bulunan müşteri sesi kaynakları:</b>
+    {% for v in k.voice_sources %}<a href="{{ v.url }}" target="_blank" rel="noopener">{{ v.site }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  {% endif %}
+  <p class="small muted" style="margin:10px 0 0">Teknoloji: Wiro (arama, çıkarım, analiz, metin) · Scrape.do (canlı veri) · fal (görsel, video){% if k.wiro_spent_usd %} · Wiro maliyeti ${{ "%.3f"|format(k.wiro_spent_usd) }}{% endif %}</p>
+</div>
+{% endmacro %}
+

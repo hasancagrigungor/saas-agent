@@ -1,0 +1,44 @@
+{# Çalışma ekranı sekme içerikleri (Sohbet hariç; o istemci tarafında). k = sonuç, media = medya #}
+{% import "_macros.html" as s with context %}
+{% set i = (k.insights or {}) if k else {} %}
+{% set pos = k.price_position if k else None %}
+
+<section class="pane" data-pane="ozet">
+  {% if k and k.ok %}
+    {{ s.head(k, media) }}
+    <div class="kpis">
+      <div class="kpi"><div class="kl">Bu sayfadaki fiyat</div><div class="kv">{{ pos.this|tl if pos else ((k.product or {}).price|tl) }}</div>
+        <div class="ks">{% if pos and pos.sites > 1 %}{{ pos.sites }} kaynak · aralığın %{{ pos.pct }}'inde{% else %}tek kaynak{% endif %}</div></div>
+      <div class="kpi"><div class="kl">Piyasa aralığı</div><div class="kv">{% if pos %}{{ pos.low|tl }}{% else %}—{% endif %}</div>
+        <div class="ks">{% if pos %}en yüksek {{ pos.high|tl }}{% endif %}</div></div>
+      <div class="kpi"><div class="kl">Rakip</div><div class="kv">{{ (k.competitors or [])|length }}</div>
+        <div class="ks">{{ k.category or "" }}</div></div>
+      <div class="kpi"><div class="kl">Müşteri sesi</div><div class="kv">{{ (k.reviews or [])|length }}</div>
+        <div class="ks">yorum · {{ (k.voice_sources or [])|length }} web kaynağı</div></div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h2>👍 En çok övülen</h2>
+        {% for x in (i.praises or [])[:3] %}<div class="insight good"><b>{{ x.title }}</b><div class="small muted">{{ x.detail }}</div></div>
+        {% else %}<p class="muted small">Yeterli yorum yok.</p>{% endfor %}
+      </div>
+      <div class="card">
+        <h2>👎 Neden vazgeçiyor</h2>
+        {% for x in (i.complaints or [])[:3] %}<div class="insight bad"><b>{{ x.title }}</b><div class="small muted">{{ x.detail }}</div></div>
+        {% else %}<p class="muted small">Şikâyet bulunamadı.</p>{% endfor %}
+      </div>
+    </div>
+    {% if i["copy"] %}
+    <div class="card"><h2>✍ Önerilen başlık</h2><div class="copybox"><p data-copy>{{ i["copy"].title }}</p><button class="btn cp" onclick="cp(this)">Kopyala</button></div></div>
+    {% endif %}
+  {% else %}
+    <div class="empty"><img src="/static/logo-square.png" alt="" width="88" height="88"><p class="muted">Kit hazırlanıyor. Adımları yukarıda canlı izleyebilirsin.</p></div>
+  {% endif %}
+</section>
+
+<section class="pane" data-pane="pazar">{% if k and k.ok %}{{ s.market(k, media) }}{% else %}<div class="empty muted">Pazar verisi toplanıyor…</div>{% endif %}</section>
+<section class="pane" data-pane="rakipler">{% if k and k.ok %}{% if k.competitors %}{{ s.competitors(k, media) }}{% else %}<div class="empty muted">Rakip bulunamadı.</div>{% endif %}{% else %}<div class="empty muted">Rakipler aranıyor…</div>{% endif %}</section>
+<section class="pane" data-pane="musteri">{% if k and k.ok %}{{ s.voice(k, media) }}{% else %}<div class="empty muted">Yorumlar ve şikâyetler toplanıyor…</div>{% endif %}</section>
+<section class="pane" data-pane="metin">{% if k and k.ok and i["copy"] %}{{ s.copy_section(k, media) }}{% else %}<div class="empty muted">Satış metni yazılıyor…</div>{% endif %}</section>
+<section class="pane" data-pane="medya">{{ s.media_card(k or {}, media) }}</section>
+<section class="pane" data-pane="kaynak">{% if k and k.ok %}{{ s.sources(k, media) }}{% else %}<div class="empty muted">Kaynaklar listeleniyor…</div>{% endif %}</section>

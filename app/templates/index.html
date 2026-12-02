@@ -3,58 +3,219 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Produck · Satış Kiti</title>
+<title>Produck · Ürün linkinden satışa hazır kit</title>
 <meta name="description" content="Ürün linkini yapıştır: rakip fiyatları, müşteri sesi, satış metni, görsel ve video tek kitte.">
 <link rel="icon" type="image/png" href="/static/favicon.png">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <style>{% include "_style.css" %}
-.hero { padding: 48px 0 28px; }
-.hero h1 { font-size: 34px; max-width: 720px; }
-.hero p { font-size: 17px; max-width: 640px; color: var(--muted); margin: 8px 0 24px; }
-@media (max-width: 560px) { .hero { padding: 24px 0 16px; } .hero h1 { font-size: 26px; } }
-.feat h3 { margin-bottom: 4px; } .feat p { margin: 0; font-size: 14px; color: var(--muted); }
+body { background: var(--bg); }
+.lp { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+@media (max-width: 560px) { .lp { padding: 0 16px; } }
+.nav { position: sticky; top: 0; z-index: 10; background: rgba(252,249,243,.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.nav .lp { display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 16px; }
+.nav img { height: 36px; display: block; }
+.nav .links { display: flex; gap: 26px; font-size: 15px; }
+.nav .links a { color: var(--text); font-weight: 500; }
+.btn.dark { background: var(--text); color: #fff; border-color: var(--text); }
+.btn.lg { padding: 14px 22px; font-size: 16px; border-radius: 12px; }
+@media (max-width: 860px) { .nav .links { display: none; } }
+.hero { padding: 72px 0 56px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
+.eyebrow { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 6px 12px; border-radius: 999px; }
+.hero h1 { font-size: 58px; line-height: 1.04; letter-spacing: -.035em; margin: 18px 0 18px; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.hero p.lead { font-size: 19px; color: var(--muted); max-width: 540px; margin: 0 0 28px; }
+.cta { display: flex; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 8px; box-shadow: var(--shadow); max-width: 560px; }
+.cta input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 15px; padding: 10px 12px; color: var(--text); outline: none; }
+.fine { font-size: 13px; color: var(--muted); margin: 10px 4px 0; }
+@media (max-width: 960px) { .hero { grid-template-columns: 1fr; padding: 40px 0 32px; } .hero h1 { font-size: 40px; } }
+@media (max-width: 560px) { .cta { flex-direction: column; } .hero h1 { font-size: 34px; } }
+.mock { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 30px 60px -20px rgba(80,50,10,.18), var(--shadow); overflow: hidden; }
+.mock .chrome { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--side); }
+.mock .chrome i { width: 10px; height: 10px; border-radius: 50%; background: #e6dccb; display: block; }
+.mock .body { display: grid; grid-template-columns: 150px 1fr; min-height: 340px; }
+.mock .sb { background: var(--side); border-right: 1px solid var(--line); padding: 12px 8px; }
+.mock .sb .r { display: flex; gap: 8px; align-items: center; padding: 6px; border-radius: 8px; font-size: 11px; font-weight: 600; }
+.mock .sb .r.on { background: var(--surface); border: 1px solid var(--line); }
+.mock .sb .r b { width: 24px; height: 24px; border-radius: 6px; background: #fff; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex: none; }
+.mock .mn { padding: 14px; }
+.mock .tb { display: flex; gap: 14px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 12px; white-space: nowrap; overflow: hidden; }
+.mock .tb span.on { color: var(--text); font-weight: 700; border-bottom: 2px solid var(--accent); padding-bottom: 6px; margin-bottom: -9px; }
+.mock .k4 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.mock .k4 div { border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 10px; color: var(--muted); }
+.mock .k4 b { display: block; font-size: 16px; color: var(--text); margin-top: 2px; }
+.mock .bar2 { height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--good-soft), var(--warn-soft), var(--bad-soft)); position: relative; margin: 18px 4px; border: 1px solid var(--line); }
+.mock .bar2 i { position: absolute; left: 22%; top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 3px solid #fff; transform: translate(-50%, -50%); }
+.mock .ln { height: 8px; border-radius: 6px; background: var(--surface-2); margin: 7px 0; }
+.mock .ln.g { background: var(--good-soft); width: 70%; } .mock .ln.r { background: var(--bad-soft); width: 55%; }
+@media (max-width: 560px) { .mock .body { grid-template-columns: 1fr; } .mock .sb { display: none; } }
+.strip { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); }
+.strip .lp { display: flex; gap: 28px; justify-content: center; align-items: center; padding: 22px 24px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+.strip b { color: var(--text); font-size: 17px; letter-spacing: -.01em; }
+section.blk { padding: 88px 0; }
+section.blk h2.big { font-size: 42px; line-height: 1.1; letter-spacing: -.03em; margin: 0 0 14px; display: block; }
+section.blk p.sub { font-size: 18px; color: var(--muted); max-width: 640px; margin: 0; }
+.steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 40px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 26px; }
+.step .n { width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+.step h3 { font-size: 19px; margin-bottom: 6px; } .step p { margin: 0; color: var(--muted); }
+.feat { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; padding: 40px 0; }
+.feat.rev .txt { order: 2; }
+.feat h3 { font-size: 30px; letter-spacing: -.02em; line-height: 1.15; margin: 10px 0 12px; }
+.feat p { color: var(--muted); font-size: 17px; margin: 0 0 14px; }
+.feat ul { margin: 0; padding: 0; list-style: none; } .feat li { padding: 6px 0 6px 26px; position: relative; }
+.feat li:before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 800; }
+.vis { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px; box-shadow: var(--shadow); }
+.vis .kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.q { border-left: 3px solid var(--good); padding: 4px 0 4px 12px; margin: 10px 0; font-size: 14px; }
+.q.b { border-color: var(--bad); } .q small { display: block; color: var(--muted); }
+.chatv .m { padding: 10px 12px; border-radius: 12px; font-size: 14px; margin: 8px 0; max-width: 85%; }
+.chatv .u { background: var(--accent); color: #fff; margin-left: auto; } .chatv .a { background: var(--surface-2); }
+@media (max-width: 860px) { .steps3, .feat { grid-template-columns: 1fr; gap: 24px; } .feat.rev .txt { order: 0; } section.blk { padding: 56px 0; } section.blk h2.big { font-size: 32px; } }
+.price { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 40px; }
+.plan { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 10px; }
+.plan.hot { border: 2px solid var(--accent); }
+.plan .amt { font-size: 38px; font-weight: 800; letter-spacing: -.03em; } .plan .amt small { font-size: 15px; color: var(--muted); font-weight: 500; }
+.plan ul { list-style: none; padding: 0; margin: 6px 0 14px; color: var(--muted); } .plan li { padding: 4px 0; }
+@media (max-width: 860px) { .price { grid-template-columns: 1fr; } }
+.final { background: var(--text); color: #fff; border-radius: 28px; padding: 56px 40px; text-align: center; margin: 40px 0 80px; }
+.final h2 { font-size: 40px; letter-spacing: -.03em; margin: 0 0 12px; display: block; color: #fff; }
+.final p { color: #d8d0c2; font-size: 18px; margin: 0 0 26px; }
+.final .cta { margin: 0 auto; }
+@media (max-width: 560px) { .final { padding: 36px 20px; } .final h2 { font-size: 28px; } }
+footer.lpf { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
+footer.lpf .lp { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
+footer.lpf img { height: 28px; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top"><a class="brand" href="/"><img class="logo" src="/static/logo-horizontal.png" alt="Produck"></a><span class="muted small">Pazaryeri satıcıları için</span></header>
-  <section class="hero">
-    <h1>Ürün linkini yapıştır, satışa hazır kitini al.</h1>
-    <p>Rakip fiyatları, müşterinin övdüğü ve şikâyet ettiği konular, yeniden yazılmış ürün sayfası, kullanım sahnesi görseli ve video. Tek linkte, PDF ile.</p>
-    <form class="go" id="f">
-      <input class="url" id="u" type="url" required placeholder="https://www.hepsiburada.com/... ya da trendyol, amazon, n11 ürün linki">
-      <button class="btn primary" id="b">Kiti oluştur</button>
+<header class="nav"><div class="lp">
+  <a href="/"><img src="/static/logo-horizontal.png" alt="Produck"></a>
+  <nav class="links"><a href="#nasil">Nasıl çalışır</a><a href="#ozellikler">Özellikler</a><a href="#fiyat">Fiyatlandırma</a></nav>
+  <a class="btn dark" href="/app">Uygulamayı aç</a>
+</div></header>
+
+<main>
+<div class="lp hero">
+  <div>
+    <span class="eyebrow">🦆 Pazaryeri satıcıları için yapay zekâ ajanı</span>
+    <h1>Ürün linkini yapıştır, <em>satışa hazır</em> kitini al.</h1>
+    <p class="lead">Produck ürününü webde canlı tarar: rakiplerin fiyatı, müşterinin övdüğü ve şikâyet ettiği her şey. Sonra o içgörüyle ürün sayfanı yeniden yazar, gerçek fotoğrafından görsel ve video üretir.</p>
+    <form class="cta" data-go>
+      <input type="url" required placeholder="https://www.hepsiburada.com/… ürün linkin" aria-label="Ürün linki">
+      <button class="btn primary lg">Kiti oluştur</button>
     </form>
-    <p id="msg" class="small" style="color:var(--bad);margin:10px 0 0"></p>
-  </section>
-  <div class="grid g3">
-    <div class="card feat"><h3>📊 Pazarda nerede?</h3><p>Aynı ürünün diğer satıcılardaki fiyatı ve stoğu, rakip ürünler, fiyat aralığındaki yerin.</p></div>
-    <div class="card feat"><h3>🗣 Müşteri ne diyor?</h3><p>Yorumlar, Şikayetvar ve forumlardan en çok övülen ve şikâyet edilen konular, kaynak linkleriyle.</p></div>
-    <div class="card feat"><h3>✍ Nasıl daha çok satar?</h3><p>Müşterinin diliyle başlık ve açıklama, en sık soruya cevap, gerçek fotoğraftan sahne ve video.</p></div>
+    <p class="fine" data-msg>Kayıt gerekmez · birkaç dakika · PDF ve paylaşılabilir link</p>
   </div>
-  {% if recent %}
-  <div class="card">
-    <h2>Son kitler</h2>
-    <table><tbody>
-    {% for r in recent %}<tr><td class="small" style="word-break:break-all"><a href="/kit/{{ r.id }}">{{ r.url|truncate(90, true, "…") }}</a></td><td class="small"><span class="pill {{ 'good' if r.status == 'done' else 'bad' if r.status == 'failed' else 'accent' }}">{{ r.status }}</span></td></tr>{% endfor %}
-    </tbody></table>
+  <div class="mock" aria-hidden="true">
+    <div class="chrome"><i></i><i></i><i></i></div>
+    <div class="body">
+      <div class="sb"><div class="r on"><b>☕</b>Termos 1 L</div><div class="r"><b>🧴</b>Güneş kremi</div><div class="r"><b>🎧</b>Kulaklık</div><div class="r"><b>🎮</b>Oyun kolu</div></div>
+      <div class="mn">
+        <div class="tb"><span class="on">Özet</span><span>Pazar</span><span>Rakipler</span><span>Müşteri sesi</span><span>✦ Sohbet</span></div>
+        <div class="k4"><div>Senin fiyatın<b>2.649 TL</b></div><div>Piyasa<b>2.399+</b></div><div>Yorum<b>47</b></div></div>
+        <div class="bar2"><i></i></div>
+        <div class="ln g"></div><div class="ln"></div><div class="ln r"></div><div class="ln" style="width:80%"></div>
+      </div>
+    </div>
   </div>
-  {% endif %}
-  <footer class="note">Wiro yönetir · Scrape.do canlı veri getirir · fal görsel ve video üretir. Kişisel veri toplanmaz.</footer>
 </div>
+
+<div class="strip"><div class="lp">
+  <span>Çalışma motoru</span><b>Wiro</b><b>Scrape.do</b><b>fal</b><span>Canlı veri · önceden kaydedilmiş sonuç yok</span>
+</div></div>
+
+<section class="blk" id="nasil"><div class="lp">
+  <h2 class="big">Üç adımda satışa hazır.</h2>
+  <p class="sub">Ajan senin yerine pazarı tarar, müşteriyi dinler ve sayfanı yazar.</p>
+  <div class="steps3">
+    <div class="step"><span class="n">1</span><h3>Linki yapıştır</h3><p>Trendyol, Hepsiburada, Amazon, n11 ya da kendi siten. Herkese açık herhangi bir ürün sayfası.</p></div>
+    <div class="step"><span class="n">2</span><h3>Ajan pazarı tarar</h3><p>Aynı ürünü satan siteler, Akakçe fiyatları, rakip ürünler, yorumlar, Şikayetvar ve forumlar canlı toplanır.</p></div>
+    <div class="step"><span class="n">3</span><h3>Kitini al</h3><p>Pazar kartı, müşteri sesi, yeni başlık ve açıklama, sahne görseli ve video. Tek link, tek tık PDF.</p></div>
+  </div>
+</div></section>
+
+<section class="blk" id="ozellikler" style="padding-top:0"><div class="lp">
+  <div class="feat">
+    <div class="txt">
+      <span class="eyebrow">📊 Pazar kartı</span>
+      <h3>Ürünün piyasada nerede duruyor, bir bakışta gör.</h3>
+      <p>Diğer satıcıların fiyatı, stok durumu ve fiyat aralığındaki yerin. Rakip ürünler neden karşılaştırılıyor, artısı eksisi ne.</p>
+      <ul><li>Akakçe ve pazaryerlerinden canlı fiyat</li><li>Rakip ürün keşfi ve fiyatları</li><li>Fiyat konumlama önerisi</li></ul>
+    </div>
+    <div class="vis">
+      <div class="kp">
+        <div class="kpi"><div class="kl">Senin fiyatın</div><div class="kv">2.649 TL</div></div>
+        <div class="kpi"><div class="kl">En düşük</div><div class="kv">2.399 TL</div></div>
+        <div class="kpi"><div class="kl">Satıcı</div><div class="kv">14</div></div>
+      </div>
+      <div class="range" style="margin:30px 6px 26px"><span class="lbl lo">2.399 TL</span><span class="lbl hi">2.899 TL</span><span class="dot" style="left:50%"></span><span class="lbl me" style="left:50%">sen</span></div>
+    </div>
+  </div>
+  <div class="feat rev">
+    <div class="txt">
+      <span class="eyebrow">🗣 Müşteri sesi</span>
+      <h3>Müşteri neyi seviyor, neden vazgeçiyor?</h3>
+      <p>Yorumlar, soru-cevaplar, Şikayetvar ve forumlar tek yerde. En çok övülen 3 özellik, en çok şikâyet edilen 3 konu, her birinin kaynak linkiyle.</p>
+      <ul><li>Her içgörünün kaynak izi</li><li>Satın almadan önce sorulan sorular</li><li>Kişisel veri toplanmaz (KVKK)</li></ul>
+    </div>
+    <div class="vis">
+      <div class="q"><b>Isı koruma performansı</b><small>“12 saat sonra hâlâ sıcaktı” · 5 kaynak</small></div>
+      <div class="q"><b>Sağlam gövde ve boya</b><small>“Dışındaki boyası da sağlam” · 4 kaynak</small></div>
+      <div class="q b"><b>Kargoda ezilme</b><small>Şikayetvar ve yorumlarda · 6 kaynak</small></div>
+      <div class="q b"><b>Kapak sızdırması</b><small>Forum ve şikâyet sayfaları · 2 kaynak</small></div>
+    </div>
+  </div>
+  <div class="feat">
+    <div class="txt">
+      <span class="eyebrow">✍ Satış metni, görsel ve video</span>
+      <h3>Müşterinin diliyle yazılmış ürün sayfası.</h3>
+      <p>Başlık, kısa açıklama, öne çıkanlar ve en sık soruya cevap. Gerçek ürün fotoğrafından kullanım sahnesi ve 5 saniyelik video; ürün asla değiştirilmez.</p>
+      <ul><li>Kopyala-yapıştır hazır metinler</li><li>fal ile sahne görseli ve video</li><li>Kit verisi üzerinden sohbet</li></ul>
+    </div>
+    <div class="vis chatv">
+      <div class="small muted" style="margin-bottom:6px">✦ Sohbet · kit verisi üzerinden</div>
+      <div class="m u">En büyük şikâyete müşteri cevabı yaz</div>
+      <div class="m a">Kargoda hasar gördüğünü duyduğumuza üzüldük. Hemen değişim için sipariş numaranı bize yazar mısın? <span class="muted">[satıcı ek koruma kullanıyorsa ekleyin]</span></div>
+      <div class="m u">Instagram gönderisi yaz</div>
+    </div>
+  </div>
+</div></section>
+
+<section class="blk" id="fiyat" style="padding-top:0"><div class="lp">
+  <h2 class="big">Ajans maliyetinin küçük bir kısmına.</h2>
+  <p class="sub">Bir ürün sayfası için rakip araştırması, yorum analizi, metin ve görsel. Produck ile dakikalar içinde.</p>
+  <div class="price">
+    <div class="plan"><b>Deneme</b><div class="amt">0 TL</div><ul><li>3 satış kiti</li><li>PDF ve paylaşım linki</li><li>Sohbet</li></ul><a class="btn" href="/app">Başla</a></div>
+    <div class="plan hot"><b>Satıcı</b><div class="amt">799 TL<small> / ay</small></div><ul><li>30 satış kiti</li><li>Görsel ve video</li><li>Rakip takibi</li></ul><a class="btn primary" href="/app">Satıcı ol</a></div>
+    <div class="plan"><b>Marka</b><div class="amt">2.499 TL<small> / ay</small></div><ul><li>150 satış kiti</li><li>API erişimi</li><li>Ekip kullanımı</li></ul><a class="btn" href="/app">İletişime geç</a></div>
+  </div>
+</div></section>
+
+<div class="lp"><div class="final">
+  <h2>Bir sonraki ürünün satışa hazır olsun.</h2>
+  <p>Linki yapıştır, gerisini Produck halletsin.</p>
+  <form class="cta" data-go>
+    <input type="url" required placeholder="Ürün linkini yapıştır" aria-label="Ürün linki">
+    <button class="btn primary lg">Kiti oluştur</button>
+  </form>
+  <p class="fine" data-msg style="color:#d8d0c2"></p>
+</div></div>
+</main>
+
+<footer class="lpf"><div class="lp">
+  <img src="/static/logo-horizontal.png" alt="Produck">
+  <span>Wiro yönetir · Scrape.do canlı veri getirir · fal görsel ve video üretir · Buildathon '26</span>
+</div></footer>
 <script>
-document.getElementById("f").onsubmit = async e => {
+document.querySelectorAll("form[data-go]").forEach(f => f.onsubmit = async e => {
   e.preventDefault();
-  const b = document.getElementById("b"), msg = document.getElementById("msg");
-  b.disabled = true; b.textContent = "Başlatılıyor…"; msg.textContent = "";
+  const b = f.querySelector("button"), msg = f.parentElement.querySelector("[data-msg]");
+  b.disabled = true; b.textContent = "Başlatılıyor…";
   try {
-    const r = await fetch("/api/jobs", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({url: document.getElementById("u").value})});
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || r.status);
-    location.href = d.kit_url;
-  } catch (err) { msg.textContent = err.message; b.disabled = false; b.textContent = "Kiti oluştur"; }
-};
+    const r = await fetch("/api/jobs", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({url: f.querySelector("input").value})});
+    const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.status); location.href = d.kit_url;
+  } catch (err) { if (msg) { msg.textContent = err.message; msg.style.color = "var(--bad)"; } b.disabled = false; b.textContent = "Kiti oluştur"; }
+});
 </script>
 </body>
 </html>

@@ -47,7 +47,7 @@ def test_index_and_kit_page_render_all_sections():
     c, _ = client_with_job()
     try:
         home = c.get("/").text
-        assert "Kiti oluştur" in home and "/static/logo-horizontal.png" in home and "/static/favicon.png" in home
+        assert "Kiti oluştur" in home and "Uygulamayı aç" in home and "/static/logo-horizontal.png" in home and "/static/favicon.png" in home
         assert c.get("/static/logo-square.png").status_code == 200
         html = c.get("/kit/kit1").text
         title = RESULT["insights"]["copy"]["title"]
@@ -55,7 +55,8 @@ def test_index_and_kit_page_render_all_sections():
         for needle in ("Pazar kartı", "2.649 TL", "2.399 TL", "Thermos King", "Müşteri sesi", "Isı koruma",
                        "Ürün sayfası metni", "https://fal/clip.mp4", "Kaynak izi", "sikayetvar.com", "/kit/kit1/pdf"):
             assert needle in html, needle
-        assert 'style="display:none"' in html  # iş bitti: ilerleme paneli gizli
+        assert 'id="progress" hidden' in html  # iş bitti: ilerleme paneli gizli
+        assert "✦ Sohbet" in html and 'data-pane="rakipler"' in html
         assert "Kapak sızdırması" in c.get("/kit/kit1/sections").text
     finally:
         c.__exit__(None, None, None)
@@ -65,7 +66,7 @@ def test_kit_running_shows_progress_and_disabled_pdf():
     c, _ = client_with_job(status="running", result=None)
     try:
         html = c.get("/kit/kit1").text
-        assert "Ajan çalışıyor" in html and "pointer-events:none" in html
+        assert "Ajan çalışıyor" in html and 'aria-disabled="true"' in html
         assert c.get("/kit/kit1/sections").text == ""
         assert c.get("/kit/kit1/pdf").status_code == 409
         assert c.get("/kit/yok").status_code == 404
@@ -78,3 +79,48 @@ def test_print_template_renders():
     html = templates.get_template("print.html").render(k=RESULT, media=RESULT["media"], link="http://x/kit/kit1",
                                                        created="02.12.2026", logo_data="data:image/png;base64,AA")
     assert "Satış Kiti" in html and 'src="data:image/png;base64,AA"' in html and "https://fal/clip.mp4" in html and "printonly" in html
+
+
+def test_app_page_and_panes():
+    c, _ = client_with_job()
+    try:
+        assert "Hangi ürünü satışa hazırlayalım?" in c.get("/app").text
+        panes = c.get("/kit/kit1/panes").text
+        assert 'data-pane="ozet"' in panes and "Kapak sızdırması" in panes and "2.649 TL" in panes
+    finally:
+        c.__exit__(None, None, None)
+
+
+def test_chat_uses_kit_data_and_persists():
+    import httpx
+    from app.wiro.client import WiroClient
+    seen = {}
+
+    def handler(req):
+        body = json.loads(req.content)
+        seen["prompt"] = body["prompt"]
+        return httpx.Response(200, json={"result": True, "tasklist": [{"id": "1", "status": "task_postprocess_end",
+                                                                       "pexit": "0", "debugoutput": "Fiyatı 2.499 TL'ye çek."}]})
+
+    c, app = client_with_job()
+    try:
+        app.state.services.wiro = WiroClient("K", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+        r = c.post("/api/kits/kit1/chat", json={"message": "Fiyatımı nasıl konumlamalıyım?"})
+        assert r.status_code == 200 and r.json()["answer"].startswith("Fiyatı")
+        assert "KİT VERİSİ" in seen["prompt"] and "Thermos King" in seen["prompt"] and "Fiyatımı nasıl" in seen["prompt"]
+        msgs = c.get("/api/kits/kit1/chat").json()["messages"]
+        assert [m["role"] for m in msgs][-2:] == ["user", "assistant"]
+        # ikinci soru önceki konuşmayı da taşır
+        c.post("/api/kits/kit1/chat", json={"message": "Peki kampanya metni?"})
+        assert "Fiyatı 2.499" in seen["prompt"]
+    finally:
+        c.__exit__(None, None, None)
+
+
+def test_chat_waits_for_kit():
+    c, _ = client_with_job(status="running", result=None)
+    try:
+        assert c.post("/api/kits/kit1/chat", json={"message": "x"}).status_code == 409
+        assert c.post("/api/kits/kit1/chat", json={"message": ""}).status_code == 422
+    finally:
+        c.__exit__(None, None, None)

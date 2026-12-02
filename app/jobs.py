@@ -18,6 +18,7 @@ import sqlite3
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlparse
 
 log = logging.getLogger(__name__)
 
@@ -87,10 +88,24 @@ class JobStore:
         return job
 
     def recent(self, limit: int = 20) -> list[dict]:
+        """Kenar çubuğu için: ürün adı, küçük görsel ve fiyat sonuç JSON'undan okunur."""
         with self._con() as con:
-            rows = con.execute("SELECT id, url, status, created_at FROM kits ORDER BY created_at DESC LIMIT ?",
-                               (limit,)).fetchall()
-        return [{"id": r[0], "url": r[1], "status": r[2], "created_at": r[3]} for r in rows]
+            rows = con.execute(
+                """SELECT id, url, status, created_at,
+                          json_extract(result, '$.product.name'), json_extract(result, '$.media.source_image'),
+                          json_extract(result, '$.price_position.this'), json_extract(result, '$.product.price')
+                   FROM kits ORDER BY created_at DESC LIMIT ?""", (limit,)).fetchall()
+        out = []
+        for r in rows:
+            status = r[2]
+            if status in ("running", "text_ready") and r[0] not in self.jobs:
+                status = "failed"  # sunucu yeniden başlamış, yarım kalmış
+            elif r[0] in self.jobs:
+                status = self.jobs[r[0]].status
+            host = (urlparse(r[1]).hostname or "").removeprefix("www.")
+            out.append({"id": r[0], "url": r[1], "status": status, "created_at": r[3], "name": r[4],
+                        "image": r[5], "price": r[6] or r[7], "site": host})
+        return out
 
     def start(self, svc, url: str, runner) -> Job:
         """runner(svc, url, emit, on_text_ready) -> sonuç dict (pipeline.build_kit)."""

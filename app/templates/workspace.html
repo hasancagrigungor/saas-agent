@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Produck · {{ ((job.result.product.name if job and job.result and job.result.product else None) or "Çalışma alanı")|truncate(50) }}</title>
+<link rel="icon" type="image/png" href="/static/favicon.png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<style>{% include "_style.css" %}
+{% include "_workspace.css" %}
+</style>
+</head>
+<body class="ws-body">
+<div class="ws">
+  <aside class="side" id="side">
+    <div class="side-top">
+      <a href="/" class="side-logo"><img src="/static/logo-horizontal.png" alt="Produck"></a>
+      <button class="side-toggle" onclick="document.getElementById('side').classList.toggle('open')" aria-label="Ürünler">☰</button>
+    </div>
+    <form class="newkit" id="newkit">
+      <input id="nu" type="url" required placeholder="Ürün linki yapıştır…" aria-label="Ürün linki">
+      <button class="btn primary" id="nb" title="Kiti oluştur">＋</button>
+    </form>
+    <p id="nmsg" class="small" style="color:var(--bad);margin:0 12px 8px"></p>
+    <div class="side-label">Ürünler</div>
+    <nav class="items">
+      {% for r in recent %}
+        <a class="item {{ 'active' if job and r.id == job.id }}" href="/kit/{{ r.id }}">
+          {% if r.image %}<img src="{{ r.image }}" alt="" loading="lazy">{% else %}<span class="ph-thumb">🦆</span>{% endif %}
+          <span class="it">
+            <span class="nm">{{ (r.name or (r.url|host))|truncate(42) }}</span>
+            <span class="meta"><span class="dot {{ r.status }}"></span>{{ r.site or (r.url|host) }}{% if r.price %} · {{ r.price|tl }}{% endif %}</span>
+          </span>
+        </a>
+      {% else %}
+        <p class="muted small" style="padding:0 12px">Henüz ürün yok. Yukarıya bir ürün linki yapıştır.</p>
+      {% endfor %}
+    </nav>
+    <div class="side-foot small muted">Wiro · Scrape.do · fal</div>
+  </aside>
+
+  <main class="main">
+    {% if job %}
+    <header class="bar">
+      <div class="bar-title">
+        <div class="crumb small muted">{{ job.url|host }}</div>
+        <div class="ttl" id="ttl">{{ ((job.result.product.name if job.result and job.result.product else None) or "Kit hazırlanıyor…") }}</div>
+      </div>
+      <div class="bar-actions">
+        <span class="status-pill" id="spill"><span class="dot {{ job.status }}"></span><span id="stxt">{{ {"running": "Çalışıyor", "text_ready": "Metin hazır · video sürüyor", "done": "Hazır", "failed": "Hata"}.get(job.status, job.status) }}</span></span>
+        <button class="btn" onclick="share(this)">🔗 Link</button>
+        <a class="btn primary" id="pdf" href="/kit/{{ job.id }}/pdf" {% if job.status not in ("text_ready", "done") %}aria-disabled="true"{% endif %}>⬇ PDF</a>
+      </div>
+    </header>
+    <nav class="tabs" id="tabs" role="tablist">
+      <button data-tab="ozet">Özet</button>
+      <button data-tab="pazar">Pazar</button>
+      <button data-tab="rakipler">Rakipler</button>
+      <button data-tab="musteri">Müşteri sesi</button>
+      <button data-tab="metin">Satış metni</button>
+      <button data-tab="medya">Görsel & video</button>
+      <button data-tab="kaynak">Kaynaklar</button>
+      <button data-tab="sohbet" class="chat-tab">✦ Sohbet</button>
+    </nav>
+    <div class="content">
+      <div class="card progress" id="progress" {% if job.status in ("done",) %}hidden{% endif %}>
+        <div class="prog-head"><b>⚙ Ajan çalışıyor</b><span class="muted small">Geçen süre <span class="timer" id="timer">0</span> sn</span></div>
+        <div class="grid g2"><ul class="steps" id="steps"></ul><div class="log" id="log"></div></div>
+        <p id="err" class="small" style="color:var(--bad);margin:8px 0 0"></p>
+      </div>
+      <div id="panes">{% with k = job.result, media = (job.result.media if job.result else None) %}{% include "_panes.html" %}{% endwith %}</div>
+      <section class="pane chat" data-pane="sohbet">
+        <div class="chat-log" id="chatlog"></div>
+        <div class="chips" id="chips">
+          <button>Fiyatımı nasıl konumlamalıyım?</button>
+          <button>En büyük şikâyete müşteri cevabı yaz</button>
+          <button>Bu ürün için Instagram gönderisi yaz</button>
+          <button>Rakiplerden farkımız ne, nasıl anlatmalıyım?</button>
+        </div>
+        <form class="chat-form" id="chatf">
+          <textarea id="chatq" rows="2" placeholder="Bu ürünün verisi üzerinden bir şey sor ya da yaz…" required></textarea>
+          <button class="btn primary" id="chatb">Gönder</button>
+        </form>
+        <p class="small muted" style="margin:6px 2px 0">Cevaplar sadece bu kitte canlı toplanan veriye dayanır · Wiro</p>
+      </section>
+    </div>
+    {% else %}
+    <div class="welcome">
+      <img src="/static/logo-square.png" alt="" width="120" height="120">
+      <h1>Hangi ürünü satışa hazırlayalım?</h1>
+      <p class="muted">Soldaki alana bir ürün linki yapıştır. Pazar, müşteri sesi, satış metni, görsel ve video birkaç dakikada burada.</p>
+    </div>
+    {% endif %}
+  </main>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// ---- yeni kit ----
+$("#newkit").onsubmit = async e => {
+  e.preventDefault(); const b = $("#nb"); b.disabled = true; $("#nmsg").textContent = "";
+  try {
+    const r = await fetch("/api/jobs", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({url: $("#nu").value})});
+    const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.status); location.href = d.kit_url;
+  } catch (err) { $("#nmsg").textContent = err.message; b.disabled = false; }
+};
+function cp(btn) {
+  const el = btn.parentElement.querySelector("[data-copy]");
+  navigator.clipboard.writeText(el.innerText.trim()).then(() => { const t = btn.textContent; btn.textContent = "Kopyalandı"; setTimeout(() => btn.textContent = t, 1400); });
+}
+function share(btn) { navigator.clipboard.writeText(location.origin + location.pathname); btn.textContent = "Kopyalandı"; setTimeout(() => btn.textContent = "🔗 Link", 1400); }
+{% if job %}
+const JOB = {{ job.id|tojson }};
+// ---- sekmeler ----
+function showTab(t) {
+  if (!document.querySelector(`[data-pane="${t}"]`)) t = "ozet";
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  document.querySelectorAll(".pane").forEach(p => p.hidden = p.dataset.pane !== t);
+  $("#progress").classList.toggle("only-ozet", t !== "ozet");
+  history.replaceState(null, "", "#" + t);
+  if (t === "sohbet") { loadChat(); $("#chatq").focus(); }
+}
+$("#tabs").onclick = e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); };
+showTab((location.hash || "#ozet").slice(1));
+// ---- canlı ilerleme ----
+const STEPS = [["origin","Ürün sayfası","Scrape.do"],["search","Web araması","Wiro"],["fetch","Kaynak sayfalar","Scrape.do"],
+  ["extract","Fiyat, stok, yorum çıkarımı","Wiro"],["analyze","Analiz ve satış metni","Wiro"],["image","Sahne görseli","fal"],["video","5 sn video","fal"]];
+const MAP = {origin_fetch:["origin","run"],origin_done:["origin","ok"],search:["search","run"],search_done:["search","ok","fetch","run"],
+  extract:["fetch","ok","extract","run"],market_ready:["extract","ok"],analyze:["analyze","run"],kit_ready:["analyze","ok"],
+  media_brief:["image","run"],image_start:["image","run"],image_ready:["image","ok","video","run"],image_failed:["image","err"],
+  video_start:["video","run"],video_ready:["video","ok"],video_failed:["video","err"]};
+const LBL = {origin_fetch:"Ürün sayfası çekiliyor",origin_done:"Ürün sayfası alındı",search:"Wiro web'de arıyor",search_done:"Arama bitti",
+  page_fetched:"Sayfa",extract:"Wiro çıkarım yapıyor",market_ready:"Pazar kartı hazır",analyze:"Wiro analiz ediyor",kit_ready:"Satış metni hazır",
+  media_brief:"Wiro sahneyi yazıyor",image_start:"fal görsel üretiyor",image_progress:"fal görsel",image_ready:"Görsel hazır",
+  video_start:"fal video üretiyor",video_progress:"fal video",video_ready:"Video hazır",media_wait:"Video bekleniyor",job_end:"Bitti"};
+const st = {}; let since = 0, t0 = null, last = {{ job.status|tojson }};
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+function steps() {
+  $("#steps").innerHTML = STEPS.map(([k, l, w]) => { const s = st[k] || ""; const ic = {ok:"✓",err:"!",run:"…"}[s] || "·";
+    return `<li class="${s}"><span class="ic">${ic}</span><span>${l} <span class="muted small">· ${w}</span></span></li>`; }).join("");
+}
+function ev(e) {
+  const m = MAP[e.stage]; if (m) for (let i = 0; i < m.length; i += 2) if (st[m[i]] !== "ok" || m[i+1] !== "run") st[m[i]] = m[i+1];
+  if (!t0 && e.t) t0 = e.t;
+  let x = LBL[e.stage] || e.stage;
+  if (e.stage === "page_fetched") x += `: ${host(e.url)} ${e.ok ? "✓ " + (e.via || "") : "✗"}`;
+  else if (e.status) x += `: ${e.status}`; else if (e.query) x += `: "${e.query}"`; else if (e.pages) x += `: ${e.pages} sayfa`;
+  else if (e.sites !== undefined) x += `: ${e.sites} fiyat, ${e.competitors ?? 0} rakip, ${e.reviews} yorum`; else if (e.reason) x += `: ${e.reason}`;
+  $("#log").insertAdjacentHTML("beforeend", `<div><span class="t">${e.t && t0 ? Math.round(e.t - t0) : ""}s</span>${esc(x)}</div>`);
+  $("#log").scrollTop = $("#log").scrollHeight;
+}
+async function refreshPanes() {
+  const r = await fetch(`/kit/${JOB}/panes`); if (!r.ok) return;
+  const cur = (location.hash || "#ozet").slice(1);
+  $("#panes").innerHTML = await r.text(); showTab(cur);
+}
+const STXT = {running: "Çalışıyor", text_ready: "Metin hazır · video sürüyor", done: "Hazır", failed: "Hata"};
+async function poll() {
+  try {
+    const d = await (await fetch(`/api/jobs/${JOB}?since=${since}`)).json();
+    d.events.forEach(ev); since = d.next; steps(); $("#timer").textContent = Math.round(d.elapsed_s);
+    const media = d.events.some(e => ["image_ready", "video_ready"].includes(e.stage));
+    if (d.status !== last || media) {
+      $("#stxt").textContent = STXT[d.status] || d.status; $("#spill .dot").className = "dot " + d.status;
+      if (["text_ready", "done"].includes(d.status)) {
+        await refreshPanes(); $("#pdf").removeAttribute("aria-disabled");
+        if (d.result && d.result.product && d.result.product.name) $("#ttl").textContent = d.result.product.name;
+      }
+      last = d.status;
+    }
+    if (d.status === "failed") { $("#err").textContent = d.error || "İş başarısız oldu."; return; }
+    if (d.status === "done") { setTimeout(() => $("#progress").hidden = true, 3000); return; }
+  } catch (e) {}
+  setTimeout(poll, 1500);
+}
+steps(); if (last !== "done" && last !== "failed") poll();
+// ---- sohbet ----
+let chatLoaded = false;
+function md(s) {
+  let h = esc(s);
+  h = h.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  h = h.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  h = h.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  h = h.replace(/^\s*[-*] (.*)$/gm, "<li>$1</li>").replace(/(<li>.*<\/li>\n?)+/g, m => "<ul>" + m + "</ul>");
+  return h.replace(/\n/g, "<br>");
+}
+function bubble(role, text) {
+  $("#chatlog").insertAdjacentHTML("beforeend", `<div class="msg ${role}"><div class="who">${role === "user" ? "Sen" : "🦆 Produck"}</div><div class="bd">${role === "user" ? esc(text).replace(/\n/g, "<br>") : md(text)}</div></div>`);
+  $("#chatlog").scrollTop = $("#chatlog").scrollHeight;
+}
+async function loadChat() {
+  if (chatLoaded) return; chatLoaded = true;
+  const d = await (await fetch(`/api/kits/${JOB}/chat`)).json();
+  $("#chatlog").innerHTML = d.messages.length ? "" : `<div class="chat-empty muted">Bu ürünün pazar, rakip, yorum ve şikâyet verisi hazır. Ne sormak istersin?</div>`;
+  d.messages.forEach(m => bubble(m.role, m.content));
+}
+async function send(q) {
+  if (!q.trim()) return;
+  const b = $("#chatb"); b.disabled = true; $(".chat-empty")?.remove(); bubble("user", q); $("#chatq").value = "";
+  $("#chatlog").insertAdjacentHTML("beforeend", `<div class="msg assistant typing" id="typing"><div class="who">🦆 Produck</div><div class="bd">Düşünüyor…</div></div>`);
+  try {
+    const r = await fetch(`/api/kits/${JOB}/chat`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({message: q})});
+    const d = await r.json(); $("#typing")?.remove();
+    if (!r.ok) throw new Error(d.detail || r.status); bubble("assistant", d.answer);
+  } catch (e) { $("#typing")?.remove(); bubble("assistant", "⚠ " + e.message); }
+  b.disabled = false;
+}
+$("#chatf").onsubmit = e => { e.preventDefault(); send($("#chatq").value); };
+$("#chatq").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send($("#chatq").value); } };
+$("#chips").onclick = e => { if (e.target.tagName === "BUTTON") send(e.target.textContent); };
+{% endif %}
+</script>
+</body>
+</html>

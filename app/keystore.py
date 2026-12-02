@@ -59,6 +59,9 @@ def set_key(name: str, value: str, label: str = "", db: Path = DEFAULT_DB) -> No
     if not value:
         raise ValueError("Boş değer")
     with _connect(db) as con:
+        dup = con.execute("SELECT name FROM api_keys WHERE value = ? AND name != ?", (value, name)).fetchone()
+        if dup:
+            raise ValueError(f"Bu değer zaten {dup[0]} olarak kayıtlı. Panoda eski key duruyor, doğru key'i kopyalayın.")
         if name not in MULTI_VALUE:
             con.execute("DELETE FROM api_keys WHERE name = ?", (name,))
         con.execute(

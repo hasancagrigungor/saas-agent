@@ -92,15 +92,19 @@ KURALLAR
 1. Her içgörü kaynak ID'lerine dayanmalı (source_ids). Kaynağı olmayan iddia yazma.
 2. praises: en çok övülen 3 ÖZELLİK (ör. "Isı koruma süresi"), mentions = kaç kaynakta geçtiği.
 3. complaints: en çok şikâyet edilen 3 KONU; ürün, kargo, satıcı ya da sahte ürün olabilir.
-   copy_fix: ürün sayfası bu endişeyi DÜRÜSTÇE nasıl giderir (yanlış vaat yok).
+   copy_fix: satıcıya öneri, "Satıcı X yapıyorsa sayfada Y diye belirtin" biçiminde.
+   Satıcının yaptığı teyit edilmemiş bir hizmeti (özel paketleme, hızlı kargo, ek garanti) VARMIŞ gibi yazma.
 4. quote: kaynak metinden KELİMESİ KELİMESİNE kısa alıntı (en fazla 20 kelime). Kişi adı yok.
 5. pre_purchase_questions: satın almadan önce en çok sorulan en fazla 5 soru.
-   Cevap sadece satıcı cevabına (seller_answer) ya da ürün bilgisine (product_info) dayanabilir;
-   bilinmiyorsa answer_basis=unknown ve bunu açıkça söyle.
+   Cevap sadece satıcı cevabına (seller_answer, Q* kaynağı şart) ya da ürün bilgisine (product_info)
+   dayanabilir; bilinmiyorsa answer_basis=unknown ve bunu açıkça söyle.
+8. RAKİPLER verildiyse market_insight'ta ürünün rakiplere göre konumunu (fiyat, artı/eksi) değerlendir.
 6. copy.title: en fazla 100 karakter, marka + model + müşterinin en çok önemsediği fayda.
    copy.short_description: 300-500 karakter, müşterinin dilini kullan, en büyük endişeyi gider.
    copy.bullets: 5 madde. copy.faq: en sık sorulan soru ve cevabı.
    Üründe olmayan bir özellik, sertifika, garanti ya da rakam UYDURMA; sadece verilen bilgiyi kullan.
+   Ürün metni sadece ÜRÜNÜ anlatır: paketleme, kargo hızı, satıcı garantisi gibi hizmet vaatleri metne GİRMEZ.
+   Müşteri yorumundaki ölçümleri (ör. "12 saatte 23 derece") ürün iddiası gibi yazma; "kullanıcılar ... belirtiyor" de.
 7. media: ürünün gerçek fotoğrafından üretilecek bir kullanım sahnesi.
    image_prompt ve video_prompt İngilizce olsun; ürünün şekli, rengi, logosu, boyutu DEĞİŞMESİN,
    üründe olmayan özellik gösterilmesin. video_prompt 5-8 saniyelik tek, yavaş kamera hareketi.
@@ -135,7 +139,8 @@ def build_sources(reviews: list, questions: list, voice: list) -> dict[str, dict
     return src
 
 
-def build_prompt(product: dict, market: list, position: dict | None, sources: dict[str, dict]) -> str:
+def build_prompt(product: dict, market: list, position: dict | None, sources: dict[str, dict],
+                 competitors: list | None = None) -> str:
     facts = {k: product.get(k) for k in ("name", "brand", "sku", "gtin", "rating", "review_count") if product.get(k)}
     lines = [f"ÜRÜN BİLGİSİ (sayfadan): {facts}", "", "PAZAR (canlı):"]
     for m in market:
@@ -144,7 +149,14 @@ def build_prompt(product: dict, market: list, position: dict | None, sources: di
                      f"{' · satıcı ' + m['seller'] if m.get('seller') else ''}"
                      f"{' · kargo ' + m['shipping'] if m.get('shipping') else ''}"
                      f"{' (bu sayfa)' if m.get('origin') else ''}")
-    lines += [f"Fiyat konumu: {_position_label(position)}", "", "KAYNAKLAR:"]
+    lines.append(f"Fiyat konumu: {_position_label(position)}")
+    if competitors:
+        lines += ["", "RAKİPLER (fiyatlar Akakçe'den canlı):"]
+        for c in competitors:
+            pr = f"{c['price']:.0f} TL'den başlayan" if c.get("price") else "fiyat bulunamadı"
+            lines.append(f"- {c.get('name')} · {pr} · neden karşılaştırılıyor: {c.get('why_compared')} · "
+                         f"artısı: {c.get('advantage')} · eksisi: {c.get('disadvantage')}")
+    lines += ["", "KAYNAKLAR:"]
     for sid, s in sources.items():
         if s["kind"] == "review":
             star = f"{s['rating']}★ " if s.get("rating") is not None else ""
@@ -179,7 +191,14 @@ def postprocess(raw: dict, sources: dict[str, dict], position: dict | None) -> d
     kit = dict(raw)
     kit["praises"] = [_resolve(x, sources) for x in (raw.get("praises") or [])][:3]
     kit["complaints"] = [_resolve(x, sources) for x in (raw.get("complaints") or [])][:3]
-    kit["pre_purchase_questions"] = [_resolve(x, sources) for x in (raw.get("pre_purchase_questions") or [])][:5]
+    qs = []
+    for x in (raw.get("pre_purchase_questions") or [])[:5]:
+        q = _resolve(x, sources)
+        if q.get("answer_basis") == "seller_answer" and not any(i.startswith("Q") for i in q["source_ids"]):
+            q["answer_basis"] = "unknown"  # satıcı cevabı iddiası kaynaksız: güvenme
+            q["basis_downgraded"] = True
+        qs.append(q)
+    kit["pre_purchase_questions"] = qs
     copy = dict(raw.get("copy") or {})
     title = (copy.get("title") or "").strip()
     copy["title"] = title if len(title) <= 100 else title[:100].rsplit(" ", 1)[0]
@@ -199,16 +218,17 @@ def postprocess(raw: dict, sources: dict[str, dict], position: dict | None) -> d
 async def analyze(
     wiro: WiroClient, product: dict, market: list, position: dict | None,
     reviews: list, questions: list, voice: list,
-    model: str = "google/gemini-3-8-flash", timeout: float = 150,
+    model: str = "google/gemini-3-8-flash", timeout: float = 150, competitors: list | None = None,
+    thinking: str = "low",
 ) -> tuple[dict | None, str | None]:
     if not wiro.enabled:
         return None, "no_wiro_key"
     sources = build_sources(reviews, questions, voice)
-    prompt = build_prompt(product, market, position, sources)
+    prompt = build_prompt(product, market, position, sources, competitors)
 
     async def call(with_schema: bool):
         return await wiro.llm(model, prompt, system=SYSTEM, schema=KIT_SCHEMA if with_schema else None,
-                              schema_name="sales_kit", thinking="medium", timeout=timeout)
+                              schema_name="sales_kit", thinking=thinking, timeout=timeout)
 
     try:
         try:

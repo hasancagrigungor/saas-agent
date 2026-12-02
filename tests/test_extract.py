@@ -1,4 +1,5 @@
 import json
+import re
 
 import httpx
 import pytest
@@ -27,6 +28,13 @@ def wiro_returning(payload, calls=None, fail_schema=False):
             "id": "1", "status": "task_postprocess_end", "pexit": "0", "debugoutput": text, "totalcost": "0.01",
             "outputs": [{"contenttype": "raw", "content": {"segments": [{"type": "answer", "text": text}]}}]}]})
     return WiroClient("K", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retry_wait=0)
+
+
+def page_ids(prompt):
+    """Prompt'taki (page_id, url) çiftleri: gerçek model de genel page_id'yi kullanır."""
+    ids = [int(x) for x in re.findall(r"=== SAYFA page_id=(\d+) ===", prompt)]
+    urls = [l.split("URL: ")[1] for l in prompt.splitlines() if l.startswith("URL: ")]
+    return list(zip(ids, urls))
 
 
 def page(i, **kw):
@@ -140,9 +148,14 @@ def test_discover_endpoint_end_to_end():
     }
 
     def wiro_handler(req):
-        prompt = json.loads(req.content)["prompt"]
+        body = json.loads(req.content)
+        if body.get("response_format", {}).get("name") == "competitors":
+            text = json.dumps({"category": "Termos", "use_case": "x", "competitors": []})
+            return httpx.Response(200, json={"result": True, "tasklist": [{"id": "1", "status": "task_postprocess_end",
+                                                                           "pexit": "0", "debugoutput": text, "totalcost": "0"}]})
+        prompt = body["prompt"]
         # sayfa sırası fetch tamamlanma sırasına göre değil, iş sırasına göre: origin, yorumlar, n11-1, n11-yanlis
-        ids = {u: i for i, u in enumerate([l.split("URL: ")[1] for l in prompt.splitlines() if l.startswith("URL: ")])}
+        ids = {u: i for i, u in page_ids(prompt)}
         out = []
         for u, i in ids.items():
             if u.endswith("/yorumlar"):
@@ -168,7 +181,7 @@ def test_discover_endpoint_end_to_end():
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["ok"] and not d["errors"].get("extract")
-    assert [m["site"] for m in d["market"]] == ["www.trendyol.com", "www.n11.com"]
+    assert [m["site"] for m in d["market"]] == ["trendyol.com", "n11.com"]
     assert d["rejected_offers"][0]["url"].endswith("stanley-yanlis")
     assert d["price_position"] == {"low": 2499.9, "high": 2650.0, "this": 2499.9, "sites": 2, "pct": 0}
     assert d["reviews"][0] == {"text": "Kapak zor açılıyor", "rating": 3, "date": None,
@@ -177,5 +190,6 @@ def test_discover_endpoint_end_to_end():
     assert d["voice_sources"][0]["site"] == "sikayetvar.com"
     assert d["wiro_spent_usd"] == 0.02
     roles = [f["role"] for f in d["fetch_log"]]
-    # saticiya-sor ve şikayetvar sahte fetcher'da 404 oldu ama loglandı
-    assert roles.count("reviews") == 2 and roles.count("offer") == 2 and roles.count("voice") == 1
+    # saticiya-sor, Akakçe, Şikayetvar, Ekşi sahte fetcher'da 404 oldu ama loglandı
+    assert roles.count("reviews") == 2 and roles.count("offer") == 2
+    assert roles.count("voice") == 3 and roles.count("market_search") == 1

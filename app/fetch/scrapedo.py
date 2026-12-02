@@ -66,12 +66,15 @@ class ScrapeDoFetcher:
         if resp.status_code == 401:
             raise FetchError(self.name, "unauthorized_or_no_credits", 401)
         html = resp.text
+        final_url = resp.headers.get("scrape.do-resolved-url", url)
+        if "select-country" in final_url:  # Trendyol: TR dışı IP'yi ülke seçimine yönlendiriyor
+            raise FetchError(self.name, "geo_redirect", resp.status_code)
         reason = block_reason(html, resp.status_code)
         if reason:
             raise FetchError(self.name, reason, resp.status_code)
         return FetchResult(
             url=url,
-            final_url=resp.headers.get("scrape.do-resolved-url", url),
+            final_url=final_url,
             html=html,
             status=resp.status_code,
             via=self.name,

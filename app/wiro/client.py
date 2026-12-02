@@ -216,10 +216,12 @@ class WiroClient:
         if schema:
             # Wiro'nun düz biçimi (OpenAI'nin iç içe json_schema sarmalı değil)
             params["response_format"] = {"type": "json_schema", "name": schema_name, "schema": schema}
+        is_openai = model.startswith("openai/")
         if thinking:
-            params["thinkingLevel"] = thinking
+            # Gemini: thinkingLevel · OpenAI: reasoning (Wiro model parametre adları farklı)
+            params["reasoning" if is_openai else "thinkingLevel"] = thinking
         if max_output_tokens:
-            params["maxOutputTokens"] = max_output_tokens
+            params["max_output_tokens" if is_openai else "maxOutputTokens"] = max_output_tokens
         if session_id:
             params["session_id"] = session_id
         return await self.run(model, params, timeout)

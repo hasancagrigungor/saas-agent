@@ -1,7 +1,15 @@
 """Satış Kiti akışı: link -> keşif -> canlı çekim -> çıkarım -> analiz ve metin.
 
 Her adım `emit(stage, detail)` ile ilerleme bildirir (demo ekranındaki canlı log).
-Wiro çağrıları sırayla yapılır (eşzamanlılık limiti); sayfa çekimleri paraleldir.
+Wiro aramaları paralel (WiroClient kendi eşzamanlılık sınırını uygular), sayfa çekimleri paralel.
+
+Kaynaklar:
+- origin: verilen ürün linki
+- reviews: pazaryerinin yorum/soru sayfaları (linkten türetilir)
+- market_search: Akakçe arama sayfası (aynı ürünün satıcı fiyatları, deterministik)
+- offer: Wiro web aramasının bulduğu diğer satıcı ürün sayfaları
+- voice: Şikayetvar marka sayfası + Ekşi Sözlük (deterministik) + Wiro'nun bulduğu şikâyet sayfaları
+- competitor: Wiro/OpenAI'nin bulduğu rakip ürünlerin Akakçe arama sayfaları
 """
 from __future__ import annotations
 
@@ -15,6 +23,8 @@ from .extract.review_urls import review_urls
 from .extract.structured import extract_product
 from .extract.wiro_extract import PageInput, extract_pages
 from .fetch.chain import any_content
+from .search.competitors import find_competitors
+from .search.sources import akakce_product_links, akakce_search, search_query, voice_pages
 
 Emit = Callable[[str, dict], Awaitable[None] | None]
 
@@ -27,32 +37,52 @@ async def _emit(emit: Emit | None, stage: str, **detail) -> None:
         await r
 
 
-async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 5,
-                   max_voice_pages: int = 3, emit: Emit | None = None) -> dict:
+async def _safe(coro, errors: dict, key: str, default):
+    try:
+        return await coro
+    except Exception as e:
+        errors[key] = str(e)
+        return default
+
+
+def _host(url: str) -> str:
+    return (urlparse(url).hostname or "").removeprefix("www.")
+
+
+async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4,
+                   max_voice_pages: int = 4, with_competitors: bool = True, emit: Emit | None = None) -> dict:
     await _emit(emit, "origin_fetch", url=url)
     origin = await svc.fetch_chain.fetch(url)
-    await _emit(emit, "origin_done", ok=origin.ok, attempts=origin.summary()["attempts"])
+    await _emit(emit, "origin_done", ok=origin.ok, via=origin.result.via if origin.ok else None)
     if not origin.ok:
         return {"ok": False, "stage": "origin", "origin": origin.summary()}
     product = origin.result.meta.get("product") or extract_product(origin.result.html)
+    query = search_query(product)
 
-    # Wiro eşzamanlılık limiti yüzünden sırayla (paralel çağrı 96 hatası verir)
+    # 1) Wiro aramaları paralel: diğer satıcılar, müşteri sesi, rakipler
     errors: dict = {}
-    offers, voice = [], []
-    await _emit(emit, "search_offers", product=product.get("name"))
-    try:
-        offers = await svc.search.find_offers(product, exclude_url=url, limit=max_offers)
-    except Exception as e:
-        errors["offers"] = str(e)
-    await _emit(emit, "search_voice", offers_found=len(offers))
-    try:
-        voice = await svc.search.find_voice_sources(product)
-    except Exception as e:
-        errors["voice"] = str(e)
-    await _emit(emit, "search_done", voice_found=len(voice))
+    await _emit(emit, "search", product=product.get("name"), query=query)
+    offers, voice_found, comp = await asyncio.gather(
+        _safe(svc.search.find_offers(product, exclude_url=url, limit=max_offers), errors, "offers", []),
+        _safe(svc.search.find_voice_sources(product), errors, "voice", []),
+        _safe(find_competitors(svc.wiro, product, product.get("price"), model=svc.settings.wiro_competitor_model),
+              errors, "competitors", (None, "error")) if with_competitors else asyncio.sleep(0, (None, None)),
+    )
+    comp_data, comp_err = comp
+    if comp_err and with_competitors:
+        errors["competitors"] = comp_err
+    competitors = (comp_data or {}).get("competitors", [])
+    await _emit(emit, "search_done", offers=len(offers), voice=len(voice_found), competitors=len(competitors))
 
-    # 1) Satıcı, yorum ve müşteri sesi sayfaları canlı çekilir (Scrape.do önce)
-    sem = asyncio.Semaphore(4)
+    # Müşteri sesi: önce deterministik sayfalar (Şikayetvar, Ekşi), sonra Wiro'nun bulduğu
+    voice, seen = [], set()
+    for v in voice_pages(product) + voice_found:
+        if v["url"] not in seen and not v["url"].startswith("https://www.youtube.com"):
+            seen.add(v["url"])
+            voice.append(v)
+
+    # 2) Sayfalar canlı çekilir (Scrape.do önce)
+    sem = asyncio.Semaphore(6)
 
     async def grab(target: str, role: str, meta: dict | None = None):
         async with sem:
@@ -61,12 +91,31 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 5
                     via=res.result.via if res.ok else None)
         return target, role, meta or {}, res
 
+    async def akakce_chain():
+        """Akakçe arama -> en benzer ürün sayfası (tüm satıcıların fiyatları orada)."""
+        target = product.get("name") or query
+        first = await grab(akakce_search(query), "market_search", {"target": target})
+        out = [first]
+        res = first[3]
+        if res.ok:
+            for link in akakce_product_links(res.result.html, query, product.get("brand"), limit=1):
+                out.append(await grab(link, "market_offers", {"target": target}))
+        return out
+
     jobs = [grab(u, "reviews") for u in review_urls(url)]
+    if query:
+        jobs.append(akakce_chain())
     if fetch_offers:
-        jobs += [grab(o["url"], "offer", o) for o in offers[:max_offers]]
-    jobs += [grab(v["url"], "voice", v) for v in voice[:max_voice_pages]
-             if not v["url"].startswith("https://www.youtube.com")]
-    fetched = await asyncio.gather(*jobs)
+        known_hosts = {_host(url), "akakce.com"}
+        for o in offers:
+            if _host(o["url"]) in known_hosts and o.get("match") != "exact":
+                continue
+            jobs.append(grab(o["url"], "offer", o))
+    jobs += [grab(v["url"], "voice", v) for v in voice[:max_voice_pages]]
+    jobs += [grab(c["search_url"], "competitor", {**c, "target": c["name"]}) for c in competitors]
+    fetched = []
+    for r in await asyncio.gather(*jobs):
+        fetched.extend(r if isinstance(r, list) else [r])
 
     pages = [PageInput(url, origin.result.html, origin.result.via, "origin")]
     page_meta: list[dict] = [{}]
@@ -74,17 +123,18 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 5
     for target, role, meta, res in fetched:
         fetch_log.append({"url": target, "role": role, "attempts": res.summary()["attempts"]})
         if res.ok:
-            pages.append(PageInput(target, res.result.html, res.result.via, role))
+            pages.append(PageInput(target, res.result.html, res.result.via, role, target=meta.get("target", "")))
             page_meta.append(meta)
 
-    # 2) Tek Wiro çağrısında tüm sayfalardan fiyat/stok/yorum/soru çıkarımı
+    # 3) Tek Wiro çağrısında tüm sayfalardan çıkarım
     await _emit(emit, "extract", pages=len(pages))
     data, extract_err = await extract_pages(svc.wiro, pages, product, model=svc.settings.wiro_model)
     if extract_err:
         errors["extract"] = extract_err
 
-    # 3) Pazar kartı: ürün sayfaları (aynı ürün olmayanlar ayrı listelenir)
-    market, rejected, reviews, questions = [], [], [], []
+    # 4) Pazar kartı, rakipler, müşteri sesi
+    market, rejected, reviews, questions, comp_rows = [], [], [], [], []
+    seen_rows = set()
     for d, meta in zip(data, page_meta):
         for r in d.reviews:
             reviews.append({**r, "source_url": d.url, "source_role": d.role})
@@ -92,8 +142,46 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 5
             questions.append({**q, "source_url": d.url})
         if d.role in ("reviews", "voice"):
             continue
+        if d.role == "market_offers":
+            # Akakçe ürün sayfası: her satıcı teklifi ayrı satır (en ucuz 8)
+            offers_ = sorted((l for l in d.listings if l.get("price")), key=lambda l: l["price"])[:8]
+            if offers_ and d.same_product != "no":
+                for l in offers_:
+                    market.append({
+                        "site": "akakce.com", "url": l.get("url") or d.url, "origin": False, "via": d.via,
+                        "name": d.product_name, "price": l["price"], "currency": "TRY", "in_stock": None,
+                        "seller": l.get("title"), "price_source": "akakce_offer", "extracted_by": d.extracted_by,
+                        "same_product": d.same_product, "found_by": "direct", "source_page": d.url,
+                    })
+            continue
+        if d.role == "market_search":
+            if any(p.role == "market_offers" for p in pages):
+                continue  # ürün sayfası geldiyse arama kartı tekrar sayılmasın
+            for l in d.listings:
+                if l.get("matches_target") == "yes" and l.get("price"):
+                    market.append({
+                        "site": "akakce.com", "url": l.get("url") or d.url, "origin": False, "via": d.via,
+                        "name": l.get("title"), "price": l["price"], "currency": "TRY", "in_stock": None,
+                        "seller": f"{int(l['seller_count'])} satıcı" if l.get("seller_count") else None,
+                        "seller_count": l.get("seller_count"), "price_source": "akakce_listing",
+                        "extracted_by": d.extracted_by, "same_product": "yes", "found_by": "direct",
+                        "source_page": d.url,
+                    })
+                    break
+            continue
+        if d.role == "competitor":
+            hits = [l for l in d.listings if l.get("matches_target") in ("yes", "unsure") and l.get("price")]
+            best = min(hits, key=lambda l: l["price"]) if hits else None
+            comp_rows.append({
+                **{k: meta.get(k) for k in ("name", "brand", "why_compared", "advantage", "disadvantage")},
+                "price": best["price"] if best else None, "seller_count": best.get("seller_count") if best else None,
+                "listing_title": best.get("title") if best else None,
+                "url": (best.get("url") if best else None) or d.url, "source_page": d.url,
+                "match": best.get("matches_target") if best else None,
+            })
+            continue
         row = {
-            "site": urlparse(d.url).hostname, "url": d.url, "origin": d.role == "origin", "via": d.via,
+            "site": _host(d.url), "url": d.url, "origin": d.role == "origin", "via": d.via,
             "name": d.product_name, "price": d.price, "old_price": d.old_price, "currency": d.currency,
             "in_stock": d.in_stock, "seller": d.seller, "shipping": d.shipping, "rating": d.rating,
             "review_count": d.review_count, "price_source": d.price_source, "price_conflict": d.price_conflict,
@@ -102,25 +190,45 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 5
         }
         if d.role != "origin" and (not d.is_product_page or d.same_product == "no"):
             rejected.append(row)
-        else:
-            market.append(row)
+            continue
+        key = (row["site"], (row["seller"] or "").lower(), row["price"])
+        if key in seen_rows:  # aynı satıcının aynı fiyatlı ikinci ilanı
+            continue
+        seen_rows.add(key)
+        market.append(row)
+    # Rakipler gelmeyen sayfalar için de listede kalsın (fiyatsız)
+    got = {c["name"] for c in comp_rows}
+    for c in competitors:
+        if c["name"] not in got:
+            comp_rows.append({k: c.get(k) for k in ("name", "brand", "why_compared", "advantage", "disadvantage")}
+                             | {"price": None, "url": c["search_url"], "source_page": c["search_url"], "match": None})
 
-    origin_row = market[0] if market and market[0]["origin"] else None
+    origin_row = next((m for m in market if m["origin"]), None)
     this_price = origin_row["price"] if origin_row else product.get("price")
-    prices = [m["price"] for m in market if m.get("price")]
+    # Uç fiyatlar (set/paket ilanları, hatalı okuma) aralığı bozmasın: medyanın 0.5x-2x dışı
+    all_prices = sorted(m["price"] for m in market if m.get("price"))
+    median = all_prices[len(all_prices) // 2] if all_prices else None
+    for m in market:
+        m["outlier"] = bool(median and m.get("price") and not (0.5 * median <= m["price"] <= 2 * median))
+    prices = [m["price"] for m in market if m.get("price") and not m["outlier"]]
     position = None
     if prices and this_price:
         lo, hi = min(prices), max(prices)
         position = {"low": lo, "high": hi, "this": this_price, "sites": len(prices),
                     "pct": round((this_price - lo) / (hi - lo) * 100) if hi > lo else 50}
-    await _emit(emit, "market_ready", sites=len(market), reviews=len(reviews), questions=len(questions))
+    await _emit(emit, "market_ready", sites=len(market), competitors=len(comp_rows),
+                reviews=len(reviews), questions=len(questions))
 
     return {
         "ok": True,
         "product": product,
+        "query": query,
         "market": market,
         "rejected_offers": rejected,
         "price_position": position,
+        "competitors": comp_rows,
+        "category": (comp_data or {}).get("category"),
+        "use_case": (comp_data or {}).get("use_case"),
         "reviews": reviews,
         "questions": questions,
         "voice_sources": voice,
@@ -138,7 +246,7 @@ async def build_kit(svc, url: str, emit: Emit | None = None, **kw) -> dict:
     await _emit(emit, "analyze", reviews=len(d["reviews"]), questions=len(d["questions"]))
     insights, err = await analyze(
         svc.wiro, d["product"], d["market"], d["price_position"], d["reviews"], d["questions"],
-        d["voice_sources"], model=svc.settings.wiro_analysis_model,
+        d["voice_sources"], model=svc.settings.wiro_analysis_model, competitors=d["competitors"],
     )
     if err:
         d["errors"]["analyze"] = err

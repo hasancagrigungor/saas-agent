@@ -52,3 +52,10 @@ def test_cli_set_via_stdin_and_list(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "…9876" in out and "scrapedo_token_value" not in out
     assert "WIRO_API_KEY" in out and "(yok)" in out
+
+
+def test_rejects_value_already_used_by_another_key(tmp_path):
+    db = tmp_path / "k.db"
+    keystore.set_key("WIRO_API_KEY", "samevalue1234", db=db)
+    with pytest.raises(ValueError, match="WIRO_API_KEY"):
+        keystore.set_key("SCRAPEDO_TOKEN", "samevalue1234", db=db)

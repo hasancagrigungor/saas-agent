@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.analyze.sales_kit import analyze, build_prompt, build_sources, postprocess
 from app.fetch.chain import FetchChain
 from app.wiro.client import WiroClient
-from tests.test_extract import FakeFetcher, FakeSearch, PLAIN_HTML, PRODUCT_HTML, page
+from tests.test_extract import FakeFetcher, FakeSearch, PLAIN_HTML, PRODUCT_HTML, page, page_ids
 
 REVIEWS = [
     {"text": "Kahveyi 12 saat sıcak tutuyor, çok memnunum", "rating": 5, "source_url": "https://t.com/yorumlar"},
@@ -97,7 +97,7 @@ async def test_analyze_calls_wiro_with_schema():
     kit, err = await analyze(wiro_with(model_output(), calls), {"name": "Stanley"}, [], POSITION,
                              REVIEWS, QUESTIONS, VOICE, model="google/gemini-4-hydrogen")
     assert err is None and kit["model"] == "google/gemini-4-hydrogen" and kit["cost_usd"] == 0.03
-    assert calls[0]["response_format"]["name"] == "sales_kit" and calls[0]["thinkingLevel"] == "medium"
+    assert calls[0]["response_format"]["name"] == "sales_kit" and calls[0]["thinkingLevel"] == "low"
     assert "ASLA" not in calls[0]["prompt"] and "KAYNAKLAR" in calls[0]["prompt"]
 
 
@@ -114,11 +114,12 @@ def test_kit_endpoint_end_to_end():
     def handler(req):
         body = json.loads(req.content)
         calls.append(body)
-        if body.get("response_format", {}).get("name") == "pages":
-            urls = [l.split("URL: ")[1] for l in body["prompt"].splitlines() if l.startswith("URL: ")]
+        if body.get("response_format", {}).get("name") == "competitors":
+            text = json.dumps({"category": "Termos", "use_case": "Sıcak içecek", "competitors": []})
+        elif body.get("response_format", {}).get("name") == "pages":
             text = json.dumps({"pages": [page(i, price=2499.9 if i == 0 else 2650.0,
                                               reviews=[{"text": "Kahveyi 12 saat sıcak tutuyor", "rating": 5, "date": None}] if i == 0 else [])
-                                         for i, _ in enumerate(urls)]})
+                                         for i, _ in page_ids(body["prompt"])]})
         else:
             text = json.dumps(model_output())
         return httpx.Response(200, json={"result": True, "tasklist": [{"id": "1", "status": "task_postprocess_end",
@@ -134,7 +135,8 @@ def test_kit_endpoint_end_to_end():
         r = c.post("/api/kit", json={"url": origin})
     d = r.json()
     assert r.status_code == 200 and d["ok"], d
-    assert [c["response_format"]["name"] for c in calls] == ["pages", "sales_kit"]  # çıkarım + analiz: 2 Wiro çağrısı
+    # rakipler + çıkarım + analiz (arama FakeSearch'te): 3 Wiro çağrısı
+    assert sorted(c["response_format"]["name"] for c in calls) == ["competitors", "pages", "sales_kit"]
     assert d["insights"]["praises"][0]["source_urls"] == [origin]
     assert d["insights"]["copy"]["title"]
-    assert d["wiro_spent_usd"] == 0.02
+    assert d["wiro_spent_usd"] == 0.03

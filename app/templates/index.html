@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Satış Kiti</title>
+<title>Produck · Satış Kiti</title>
+<meta name="description" content="Ürün linkini yapıştır: rakip fiyatları, müşteri sesi, satış metni, görsel ve video tek kitte.">
+<link rel="icon" type="image/png" href="/static/favicon.png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <style>{% include "_style.css" %}
 .hero { padding: 48px 0 28px; }
 .hero h1 { font-size: 34px; max-width: 720px; }
@@ -14,7 +17,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><a class="brand" href="/">Satış<span>Kiti</span></a><span class="muted small">Pazaryeri satıcıları için</span></header>
+  <header class="top"><a class="brand" href="/"><img class="logo" src="/static/logo-horizontal.png" alt="Produck"></a><span class="muted small">Pazaryeri satıcıları için</span></header>
   <section class="hero">
     <h1>Ürün linkini yapıştır, satışa hazır kitini al.</h1>
     <p>Rakip fiyatları, müşterinin övdüğü ve şikâyet ettiği konular, yeniden yazılmış ürün sayfası, kullanım sahnesi görseli ve video. Tek linkte, PDF ile.</p>
@@ -33,7 +36,7 @@
   <div class="card">
     <h2>Son kitler</h2>
     <table><tbody>
-    {% for r in recent %}<tr><td class="small"><a href="/kit/{{ r.id }}">{{ r.url|truncate(90, true, "…") }}</a></td><td class="small"><span class="pill {{ 'good' if r.status == 'done' else 'bad' if r.status == 'failed' else 'accent' }}">{{ r.status }}</span></td></tr>{% endfor %}
+    {% for r in recent %}<tr><td class="small" style="word-break:break-all"><a href="/kit/{{ r.id }}">{{ r.url|truncate(90, true, "…") }}</a></td><td class="small"><span class="pill {{ 'good' if r.status == 'done' else 'bad' if r.status == 'failed' else 'accent' }}">{{ r.status }}</span></td></tr>{% endfor %}
     </tbody></table>
   </div>
   {% endif %}

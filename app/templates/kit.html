@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Satış Kiti · {{ (job.result.product.name if job.result and job.result.product else "hazırlanıyor")|truncate(60) }}</title>
+<title>Produck · {{ (job.result.product.name if job.result and job.result.product else "hazırlanıyor")|truncate(60) }}</title>
+<link rel="icon" type="image/png" href="/static/favicon.png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <style>{% include "_style.css" %}
 .printonly { display: none; }
 </style>
@@ -11,7 +13,7 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/">Satış<span>Kiti</span></a>
+    <a class="brand" href="/"><img class="logo" src="/static/logo-horizontal.png" alt="Produck"></a>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="share()">🔗 Linki kopyala</button>
       <a class="btn primary" id="pdf" href="/kit/{{ job.id }}/pdf" {% if job.status not in ("text_ready", "done") %}style="pointer-events:none;opacity:.5"{% endif %}>⬇ PDF indir</a>
@@ -32,7 +34,7 @@
   </div>
 
   <div id="sections">{% if job.result and job.result.ok %}{% with k = job.result, media = job.result.media %}{% include "_sections.html" %}{% endwith %}{% endif %}</div>
-  <footer class="note">Satış Kiti · Wiro + Scrape.do + fal · Buildathon '26</footer>
+  <footer class="note">Produck Satış Kiti · Wiro + Scrape.do + fal · Buildathon '26</footer>
 </div>
 <script>
 const JOB = {{ job.id|tojson }};

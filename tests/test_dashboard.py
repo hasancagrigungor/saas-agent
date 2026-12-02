@@ -46,7 +46,9 @@ def client_with_job(status="done", result=RESULT):
 def test_index_and_kit_page_render_all_sections():
     c, _ = client_with_job()
     try:
-        assert "Kiti oluştur" in c.get("/").text
+        home = c.get("/").text
+        assert "Kiti oluştur" in home and "/static/logo-horizontal.png" in home and "/static/favicon.png" in home
+        assert c.get("/static/logo-square.png").status_code == 200
         html = c.get("/kit/kit1").text
         title = RESULT["insights"]["copy"]["title"]
         assert title in html  # dict.copy metodu yerine "copy" alanı okunmalı
@@ -73,5 +75,6 @@ def test_kit_running_shows_progress_and_disabled_pdf():
 
 def test_print_template_renders():
     from app.main import templates
-    html = templates.get_template("print.html").render(k=RESULT, media=RESULT["media"], link="http://x/kit/kit1", created="02.12.2026")
-    assert "Satış Kiti" in html and "https://fal/clip.mp4" in html and "printonly" in html
+    html = templates.get_template("print.html").render(k=RESULT, media=RESULT["media"], link="http://x/kit/kit1",
+                                                       created="02.12.2026", logo_data="data:image/png;base64,AA")
+    assert "Satış Kiti" in html and 'src="data:image/png;base64,AA"' in html and "https://fal/clip.mp4" in html and "printonly" in html

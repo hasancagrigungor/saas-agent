@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Satış Kiti · {{ (k.product.name or "Ürün")|truncate(60) }}</title>
+<title>Produck Satış Kiti · {{ (k.product.name or "Ürün")|truncate(60) }}</title>
 <style>{% include "_style.css" %}
 :root { color-scheme: light; }
 @page { size: A4; margin: 14mm 12mm; }
@@ -24,11 +24,11 @@ a { color: #b4430a; }
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand">Satış<span>Kiti</span></div>
+    <div class="brand"><img class="logo" src="{{ logo_data }}" alt="Produck"> <span class="muted small" style="font-weight:600;color:#6f6b63">Satış Kiti</span></div>
     <div class="small muted">Oluşturulma: {{ created }} · Link: {{ link }}</div>
   </header>
   {% include "_sections.html" %}
-  <footer class="note">Bu kit {{ link }} adresinde canlı olarak da görüntülenebilir. Video: {{ (media.video.url if media and media.video else "üretilmedi") }}</footer>
+  <footer class="note">Produck · Bu kit {{ link }} adresinde canlı olarak da görüntülenebilir. Video: {{ (media.video.url if media and media.video else "üretilmedi") }}</footer>
 </div>
 </body>
 </html>

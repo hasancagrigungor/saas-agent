@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import base64
 import ipaddress
 import logging
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
@@ -55,7 +58,11 @@ async def lifespan(app: FastAPI):
     await app.state.services.shutdown()
 
 
-app = FastAPI(title="Satış Kiti Ajanı", lifespan=lifespan)
+app = FastAPI(title="Produck Satış Kiti", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+# PDF set_content ile render edilir (göreli URL yok): logo veri URI olarak gömülür
+_LOGO_PRINT = "data:image/png;base64," + base64.b64encode(Path("app/static/logo-horizontal-print.png").read_bytes()).decode()
 
 
 # ---------- basit IP rate limit (salondaki herkes deneyebilir) ----------
@@ -131,7 +138,7 @@ async def kit_pdf(job_id: str, request: Request):
         raise HTTPException(409, "Kit henüz hazır değil.")
     link = str(request.base_url).rstrip("/") + f"/kit/{job.id}"
     html = templates.get_template("print.html").render(
-        k=job.result, media=job.result.get("media"), link=link,
+        k=job.result, media=job.result.get("media"), link=link, logo_data=_LOGO_PRINT,
         created=time.strftime("%d.%m.%Y %H:%M", time.localtime(job.created_at)),
     )
     svc: Services = request.app.state.services
@@ -141,7 +148,7 @@ async def kit_pdf(job_id: str, request: Request):
         raise HTTPException(500, f"PDF oluşturulamadı: {type(e).__name__}")
     name = slugify_filename((job.result.get("product") or {}).get("name") or "urun")
     return Response(pdf, media_type="application/pdf",
-                    headers={"Content-Disposition": f'attachment; filename="satis-kiti-{name}.pdf"'})
+                    headers={"Content-Disposition": f'attachment; filename="produck-satis-kiti-{name}.pdf"'})
 
 
 @app.post("/api/fetch")

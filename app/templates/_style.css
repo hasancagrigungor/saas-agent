@@ -11,6 +11,7 @@
     --bad: #f87171; --bad-soft: #2b1515; --warn: #fbbf24; --warn-soft: #2b2110; --link: #ff9a5c;
     --shadow: none;
   }
+  :root:not([data-theme="light"]) .brand .logo { background: #fff; border-radius: 10px; padding: 4px 10px; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -18,7 +19,9 @@ a { color: var(--link); text-decoration: none; } a:hover { text-decoration: unde
 .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
 header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .brand { font-weight: 700; letter-spacing: -.01em; font-size: 17px; }
-.brand span { color: var(--accent); }
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand .logo { height: 40px; width: auto; display: block; }
+@media (max-width: 560px) { .brand .logo { height: 32px; } }
 h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -.02em; }
 h2 { font-size: 18px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
 h3 { font-size: 15px; margin: 0 0 6px; }

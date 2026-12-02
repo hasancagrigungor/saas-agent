@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import ipaddress
 import logging
@@ -267,11 +268,11 @@ async def platform_refresh(job_id: str, request: Request):
     return job.result["platform"]
 
 
-@app.post("/api/kits/{job_id}/influencers")
-async def influencers_build(job_id: str, request: Request):
-    """Influencer & Kampanya: rakip markaların Instagram işbirlikleri (Wiro web araması, Apify varsa
-    Instagram verisi) -> influencer önerileri ve kampanya fikirleri. Sonuç kitte saklanır."""
-    job = _ready_kit(request, job_id)
+# ---------- uzun taramalar arka planda (Cloudflare 100 sn'de isteği keser: 524) ----------
+_KIT_TASKS: dict[tuple[str, str], dict] = {}
+
+
+def _kit_rate_limit(request: Request) -> None:
     ip = request.client.host if request.client else "?"
     q, now = _chat_hits[ip], time.time()
     while q and now - q[0] > 3600:
@@ -279,32 +280,68 @@ async def influencers_build(job_id: str, request: Request):
     if len(q) >= 60:
         raise HTTPException(429, "Saatlik limit doldu.")
     q.append(now)
+
+
+def _start_kit_task(request: Request, job, kind: str, coro_factory) -> dict:
+    key = (job.id, kind)
+    cur = _KIT_TASKS.get(key)
+    if cur and cur["status"] == "running":
+        return {"status": "running", "started_at": cur["started_at"]}
+    state = {"status": "running", "started_at": time.time(), "error": None}
+    _KIT_TASKS[key] = state
+    store = request.app.state.jobs
+
+    async def run():
+        try:
+            await coro_factory()
+            store._save(job)
+            state["status"] = "done"
+        except Exception as e:
+            logging.getLogger(__name__).exception("kit task %s/%s failed", job.id, kind)
+            state["status"], state["error"] = "error", f"{type(e).__name__}: {e}"
+        state["finished_at"] = time.time()
+
+    state["task"] = asyncio.create_task(run())
+    return {"status": "running", "started_at": state["started_at"]}
+
+
+@app.get("/api/kits/{job_id}/tasks/{kind}")
+async def kit_task_status(job_id: str, kind: str):
+    st = _KIT_TASKS.get((job_id, kind))
+    if not st:
+        return {"status": "idle"}
+    return {k: v for k, v in st.items() if k != "task"}
+
+
+@app.post("/api/kits/{job_id}/influencers")
+async def influencers_build(job_id: str, request: Request):
+    """Influencer & Kampanya (arka planda, ~2-3 dk): rakip markaların Instagram işbirlikleri ->
+    influencer önerileri, paylaşımlar ve kampanya fikirleri. Sonuç kitte saklanır."""
+    job = _ready_kit(request, job_id)
+    _kit_rate_limit(request)
     svc: Services = request.app.state.services
-    full = await influencer_build(svc.wiro, svc.apify, job.result, svc.settings.wiro_model)
-    stored, people = influencer_split(full)
-    # Kullanıcı kararı: herkese açık ticari hesaplar kitte kalıcı saklanır (link ve yenilemede görünür)
-    job.result["influencers"] = {**stored, "people": people}
-    until = None
-    request.app.state.jobs._save(job)
-    return {**stored, "people": people, "people_expires_at": until}
+
+    async def work():
+        full = await influencer_build(svc.wiro, svc.apify, job.result, svc.settings.wiro_model)
+        stored, people = influencer_split(full)
+        # Kullanıcı kararı: herkese açık ticari hesaplar kitte kalıcı saklanır
+        job.result["influencers"] = {**stored, "people": people}
+
+    return _start_kit_task(request, job, "influencers", work)
 
 
 @app.post("/api/kits/{job_id}/ranking")
 async def ranking_build(job_id: str, request: Request):
-    """Arama & Rekabet: pazaryeri aramasında sıra, toplam sonuç, rakip markalar, resmi satıcılar
-    ve dil modeli karşılaştırması. Sonuç kitte saklanır (kişisel veri yok)."""
+    """Arama & Rekabet (arka planda, ~1-2 dk): pazaryeri aramasında sıra, rakip markalar,
+    resmi satıcılar ve dil modeli karşılaştırması. Sonuç kitte saklanır."""
     job = _ready_kit(request, job_id)
-    ip = request.client.host if request.client else "?"
-    q, now = _chat_hits[ip], time.time()
-    while q and now - q[0] > 3600:
-        q.popleft()
-    if len(q) >= 60:
-        raise HTTPException(429, "Saatlik limit doldu.")
-    q.append(now)
+    _kit_rate_limit(request)
     svc: Services = request.app.state.services
-    job.result["ranking"] = await ranking_build_fn(svc, job.result, svc.settings.wiro_model)
-    request.app.state.jobs._save(job)
-    return job.result["ranking"]
+
+    async def work():
+        job.result["ranking"] = await ranking_build_fn(svc, job.result, svc.settings.wiro_model)
+
+    return _start_kit_task(request, job, "ranking", work)
 
 
 @app.get("/api/commissions")

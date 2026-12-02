@@ -115,7 +115,14 @@ def test_influencer_people_persisted_in_kit(tmp_path):
         store._save(job)
         app.state.services.wiro = w
         r = c.post("/api/kits/infkit/influencers")
-        assert r.status_code == 200 and r.json()["people"]["recommendations"][0]["handle"] == "kampci.ayse"
+        assert r.status_code == 200 and r.json()["status"] == "running"  # arka planda (Cloudflare 100 sn sınırı)
+        import time as _t
+        for _ in range(100):
+            st = c.get("/api/kits/infkit/tasks/influencers").json()["status"]
+            if st != "running":
+                break
+            _t.sleep(0.05)
+        assert st == "done"
         # kullanıcı kararı: liste kitte kalıcı (link ve yenilemede görünür)
         raw = sqlite3.connect(store.db).execute("SELECT result FROM kits WHERE id='infkit'").fetchone()[0]
         assert "kampci.ayse" in raw and "Sabah kahvesi testi" in raw

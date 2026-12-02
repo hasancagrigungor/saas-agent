@@ -342,16 +342,24 @@ async function pcRefresh(btn) {
   try { const r = await fetch(`/api/kits/${JOB}/platform`, {method: "POST"}); if (!r.ok) throw new Error((await r.json()).detail || r.status);
     await refreshPanes(); } catch (e) { btn.textContent = "⚠ " + e.message; btn.disabled = false; return; }
 }
-async function rankBuild(btn) {
-  btn.disabled = true; btn.textContent = "Pazaryeri aramaları taranıyor… (1-2 dk)";
-  try { const r = await fetch(`/api/kits/${JOB}/ranking`, {method: "POST"}); if (!r.ok) throw new Error((await r.json()).detail || r.status);
-    await refreshPanes(); } catch (e) { btn.textContent = "⚠ " + e.message; btn.disabled = false; }
+async function kitTask(kind, btn, label) {
+  btn.disabled = true; btn.textContent = label;
+  try {
+    const r = await fetch(`/api/kits/${JOB}/${kind}`, {method: "POST"});
+    if (!r.ok) throw new Error((await r.json()).detail || r.status);
+    const t0 = Date.now();
+    for (;;) {
+      await new Promise(res => setTimeout(res, 3000));
+      const st = await (await fetch(`/api/kits/${JOB}/tasks/${kind}`)).json();
+      btn.textContent = `${label} ${Math.round((Date.now() - t0) / 1000)} sn`;
+      if (st.status === "done") break;
+      if (st.status === "error") throw new Error(st.error || "hata");
+    }
+    await refreshPanes();
+  } catch (e) { btn.textContent = "⚠ " + e.message; btn.disabled = false; }
 }
-async function infBuild(btn) {
-  btn.disabled = true; btn.textContent = "Wiro ve Instagram taranıyor… (1-2 dk)";
-  try { const r = await fetch(`/api/kits/${JOB}/influencers`, {method: "POST"}); if (!r.ok) throw new Error((await r.json()).detail || r.status);
-    await refreshPanes(); } catch (e) { btn.textContent = "⚠ " + e.message; btn.disabled = false; }
-}
+const rankBuild = btn => kitTask("ranking", btn, "Pazaryeri aramaları taranıyor…");
+const infBuild = btn => kitTask("influencers", btn, "Wiro ve Instagram taranıyor…");
 // ---- sohbet ----
 let chatLoaded = false;
 function md(s) {

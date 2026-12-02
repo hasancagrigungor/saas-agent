@@ -47,7 +47,7 @@ def test_index_and_kit_page_render_all_sections():
     c, _ = client_with_job()
     try:
         home = c.get("/").text
-        assert "Kiti oluştur" in home and "Uygulamayı aç" in home and "/static/logo-horizontal.png" in home and "/static/favicon.png" in home
+        assert "Kiti oluştur" in home and "Uygulamaya gir" in home and "/static/logo-horizontal.png" in home and "/static/favicon.png" in home
         assert c.get("/static/logo-square.png").status_code == 200
         html = c.get("/kit/kit1").text
         title = RESULT["insights"]["copy"]["title"]

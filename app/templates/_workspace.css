@@ -149,3 +149,6 @@
 .integ .ih { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .integ p { margin: 0; }
 @media (max-width: 860px) { .aform { grid-template-columns: 1fr; } .side .side-account { display: none; } .side.open .side-account { display: flex; } }
+/* platform & ciro */
+.pctable input.pcin { width: 76px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font: inherit; font-size: 13px; text-align: right; color: var(--text); }
+.pctable input.pcin:focus { outline: none; border-color: var(--accent); }

@@ -114,7 +114,10 @@ def test_kit_endpoint_end_to_end():
     def handler(req):
         body = json.loads(req.content)
         calls.append(body)
-        if body.get("response_format", {}).get("name") == "competitors":
+        if "komisyon" in body.get("systemInstructions", ""):
+            text = json.dumps({"rates": [{"platform": "Trendyol", "category_matched": "Termos", "rate_pct": 21,
+                                          "fixed_fee_try": None, "source_url": "https://x.com", "note": ""}]})
+        elif body.get("response_format", {}).get("name") == "competitors":
             text = json.dumps({"category": "Termos", "use_case": "Sıcak içecek", "competitors": []})
         elif body.get("response_format", {}).get("name") == "pages":
             text = json.dumps({"pages": [page(i, price=2499.9 if i == 0 else 2650.0,
@@ -136,7 +139,9 @@ def test_kit_endpoint_end_to_end():
     d = r.json()
     assert r.status_code == 200 and d["ok"], d
     # rakipler + çıkarım + analiz (arama FakeSearch'te): 3 Wiro çağrısı
-    assert sorted(c["response_format"]["name"] for c in calls) == ["competitors", "pages", "sales_kit"]
+    assert sorted(c["response_format"]["name"] for c in calls if "response_format" in c) == ["competitors", "pages", "sales_kit"]
+    assert any("komisyon" in c.get("systemInstructions", "") for c in calls)  # platform/komisyon araması
+    assert "platform" in d and [r["platform"] for r in d["platform"]["rows"]] == ["Trendyol", "Hepsiburada", "Amazon", "n11"]
     assert d["insights"]["praises"][0]["source_urls"] == [origin]
     assert d["insights"]["copy"]["title"]
-    assert d["wiro_spent_usd"] == 0.03
+    assert d["wiro_spent_usd"] == 0.04  # rakipler + çıkarım + komisyon + analiz

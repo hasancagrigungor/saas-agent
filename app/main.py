@@ -19,6 +19,8 @@ from .config import get_settings
 from . import keystore, pipeline
 from .chat import ChatStore
 from .design import cutout as design_cutout_fn
+from .platform_calc import all_rates as all_commission_rates
+from .platform_calc import compute as platform_compute
 from .design import social_post as social_post_fn
 from .chat import answer as chat_answer
 from .jobs import JobStore
@@ -239,6 +241,21 @@ async def design_cutout(job_id: str, request: Request):
     job.result["media"] = media
     request.app.state.jobs._save(job)
     return media["cutout"]
+
+
+@app.post("/api/kits/{job_id}/platform")
+async def platform_refresh(job_id: str, request: Request):
+    """Platform & Ciro: komisyonlar (önbellek ya da Wiro web araması), eşit kâr fiyatı, satış/ciro tahmini."""
+    job = _ready_kit(request, job_id)
+    svc: Services = request.app.state.services
+    job.result["platform"] = await platform_compute(svc.wiro, job.result, model=svc.settings.wiro_model)
+    request.app.state.jobs._save(job)
+    return job.result["platform"]
+
+
+@app.get("/api/commissions")
+async def commissions_list():
+    return {"rates": all_commission_rates()}
 
 
 @app.get("/api/kits/{job_id}/source-image")

@@ -20,7 +20,9 @@ from urllib.parse import urlparse
 
 from .analyze.sales_kit import analyze
 from .extract.review_urls import review_urls
-from .extract.structured import extract_product
+from .extract.structured import extract_product, simplify_text
+from .platform_calc import compute as platform_compute
+from .platform_calc import sales_signals
 from .extract.wiro_extract import PageInput, extract_pages
 from .fetch.chain import any_content
 from .media.generate import generate_media
@@ -78,6 +80,7 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
     if not origin.ok:
         return {"ok": False, "stage": "origin", "origin": origin.summary()}
     product = origin.result.meta.get("product") or extract_product(origin.result.html)
+    signals = sales_signals(simplify_text(origin.result.html, 60000))  # "son 3 günde 500+ kişi aldı" vb.
     if on_product:
         on_product(product, url)  # medya (fal) burada başlar, analizi beklemez
     query = search_query(product)
@@ -242,6 +245,8 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
         "ok": True,
         "product": product,
         "query": query,
+        "url": url,
+        "sales_signals": signals,
         "market": market,
         "rejected_offers": rejected,
         "price_position": position,
@@ -255,6 +260,13 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
         "fetch_log": fetch_log,
         "wiro_spent_usd": round(svc.wiro.total_cost, 4),
     }
+
+
+async def _platform_safe(svc, d: dict) -> dict:
+    try:
+        return await platform_compute(svc.wiro, d, model=svc.settings.wiro_model)
+    except Exception as e:  # komisyon/ciro hesabı kiti düşürmesin
+        return {"error": f"{type(e).__name__}: {e}", "rows": [], "sales": {}}
 
 
 async def build_kit(svc, url: str, emit: Emit | None = None, with_media: bool = False,
@@ -273,10 +285,13 @@ async def build_kit(svc, url: str, emit: Emit | None = None, with_media: bool = 
             media_task.cancel()
         return d
     await _emit(emit, "analyze", reviews=len(d["reviews"]), questions=len(d["questions"]))
-    insights, err = await analyze(
-        svc.wiro, d["product"], d["market"], d["price_position"], d["reviews"], d["questions"],
-        d["voice_sources"], model=svc.settings.wiro_analysis_model, competitors=d["competitors"],
+    # Analiz ve platform/komisyon hesabı paralel (ikisi de Wiro; eşzamanlılık sınırı içinde)
+    (insights, err), platform = await asyncio.gather(
+        analyze(svc.wiro, d["product"], d["market"], d["price_position"], d["reviews"], d["questions"],
+                d["voice_sources"], model=svc.settings.wiro_analysis_model, competitors=d["competitors"]),
+        _platform_safe(svc, d),
     )
+    d["platform"] = platform
     if err:
         d["errors"]["analyze"] = err
     d["insights"] = insights

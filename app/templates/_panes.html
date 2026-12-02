@@ -42,3 +42,51 @@
 <section class="pane" data-pane="metin">{% if k and k.ok and i["copy"] %}{{ s.copy_section(k, media) }}{% else %}<div class="empty muted">Satış metni yazılıyor…</div>{% endif %}</section>
 <section class="pane" data-pane="medya">{{ s.media_card(k or {}, media) }}</section>
 <section class="pane" data-pane="kaynak">{% if k and k.ok %}{{ s.sources(k, media) }}{% else %}<div class="empty muted">Kaynaklar listeleniyor…</div>{% endif %}</section>
+<section class="pane" data-pane="platform">
+{% set pl = k.platform if k else None %}
+{% if k and k.ok and pl and pl.rows %}
+  {% set su = pl.sales or {} %}
+  {% set base_row = (pl.rows|selectattr("is_base")|list or [None])[0] %}
+  <div class="kpis">
+    <div class="kpi"><div class="kl">Tahmini aylık satış</div><div class="kv" id="pc_units">{% if su.monthly_units %}{{ "{:,}".format(su.monthly_units[0]).replace(",", ".") }}–{{ "{:,}".format(su.monthly_units[1]).replace(",", ".") }}{% else %}—{% endif %}</div><div class="ks">adet · {{ su.basis or "sinyal yok" }}</div></div>
+    <div class="kpi"><div class="kl">Bu sayfa</div><div class="kv">{{ pl.base_platform or "Kendi sitesi" }}</div><div class="ks">{{ pl.base_price|tl }}</div></div>
+    <div class="kpi"><div class="kl">Değerlendirme</div><div class="kv">{{ (pl.review_count|int) if pl.review_count else "—" }}</div><div class="ks">toplam yorum/puan</div></div>
+    <div class="kpi"><div class="kl">Kategori</div><div class="kv" style="font-size:16px">{{ pl.category or "—" }}</div><div class="ks">komisyon araması için</div></div>
+  </div>
+  <div class="card">
+    <h2>💸 Platforma göre fiyat ve ciro</h2>
+    <p class="small muted" style="margin:-4px 0 12px">Eşit kâr fiyatı: bu sayfadaki fiyatla eline geçen tutarı her platformda aynı tutmak için gereken satış fiyatı. Komisyonları kendi sözleşmene göre değiştirebilirsin; tablo anında güncellenir.</p>
+    <div class="table-scroll"><table class="pctable">
+      <thead><tr><th>Platform</th><th class="num">Komisyon %</th><th class="num">Sabit ücret</th><th class="num">Eşit kâr fiyatı</th><th class="num">Tahmini aylık ciro</th><th class="num">Net (komisyon sonrası)</th><th>Kaynak</th></tr></thead>
+      <tbody id="pc_rows">
+      {% for r in pl.rows %}
+        <tr data-p="{{ r.platform }}" class="{{ 'origin' if r.is_base }}">
+          <td><b>{{ r.platform }}</b>{% if r.is_base %} <span class="pill accent">bu sayfa</span>{% endif %}{% if r.category_matched %}<div class="small muted">{{ r.category_matched }}</div>{% endif %}</td>
+          <td class="num"><input class="pcin" data-k="rate" type="number" step="0.5" min="0" max="49" value="{{ r.rate_pct if r.rate_pct is not none else '' }}" placeholder="?"></td>
+          <td class="num"><input class="pcin" data-k="fee" type="number" step="1" min="0" value="{{ r.fixed_fee_try if r.fixed_fee_try is not none else '' }}" placeholder="0"></td>
+          <td class="num" data-o="price">{{ r.price|tl }}{% if r.warn %}<br><span class="pill warn">{{ r.warn }}</span>{% endif %}</td>
+          <td class="num" data-o="rev">{% if r.revenue %}{{ r.revenue[0]|tl }} – {{ r.revenue[1]|tl }}{% else %}—{% endif %}</td>
+          <td class="num" data-o="net">{% if r.net_revenue %}{{ r.net_revenue[0]|tl }} – {{ r.net_revenue[1]|tl }}{% else %}—{% endif %}</td>
+          <td class="small">{% if r.source_url %}<a href="{{ r.source_url }}" target="_blank" rel="noopener">↗ {{ r.source_url|host }}</a>{% elif r.rate_pct is none %}<span class="muted">bulunamadı, gir</span>{% else %}<span class="muted">manuel</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap">
+      <button class="btn sm" onclick="pcRefresh(this)">↻ Komisyonları yeniden ara (Wiro)</button>
+      <span class="small muted">Piyasa aralığı: {{ (k.price_position or {}).low|tl }} – {{ (k.price_position or {}).high|tl }}</span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>📐 Varsayımlar</h2>
+    <ul class="bul small">{% for a in su.assumptions or [] %}<li>{{ a }}</li>{% endfor %}
+      <li>Ciro, tahmini aylık adet × platform fiyatıdır; diğer platformlarda aynı talep varsayılmıştır.</li>
+      <li>Komisyonlar KDV hariç kategori oranlarıdır; kampanya, kargo ve iade maliyetleri dahil değildir.</li></ul>
+    {% if su.signals %}<p class="small muted" style="margin:8px 0 0">Sayfadaki sinyaller: {% for key, v in su.signals.items() %}{{ {"recent_buyers": "son dönemde alan", "favorites": "favori", "in_carts": "sepette"}.get(key, key) }}: {{ v.count|int if v is mapping else v|int }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    {% if pl.error %}<p class="small" style="color:var(--warn);margin:8px 0 0">Not: {{ pl.error }}</p>{% endif %}
+  </div>
+  <script type="application/json" id="pc_data">{{ {"base": pl.base_platform, "price": pl.base_price, "units": su.monthly_units, "low": (k.price_position or {}).low, "high": (k.price_position or {}).high}|tojson }}</script>
+{% elif k and k.ok %}
+  <div class="empty"><p class="muted">Bu kit için platform ve ciro hesabı henüz yapılmadı.</p><button class="btn primary" onclick="pcRefresh(this)">Komisyonları bul ve hesapla</button></div>
+{% else %}<div class="empty muted">Kit hazır olunca hesaplanır…</div>{% endif %}
+</section>

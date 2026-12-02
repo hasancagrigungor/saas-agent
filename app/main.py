@@ -67,7 +67,6 @@ async def lifespan(app: FastAPI):
 
     app.state.services = Services(get_settings())
     app.state.jobs = JobStore()
-    app.state.jobs.purge_influencer_people()  # KVKK: eski kayıtlardaki influencer kişi verisini sil
     app.state.chats = ChatStore()
     demo = demo_job()
     app.state.jobs.jobs[demo.id] = demo  # /kit/demo ve /v1/demo anahtarsız çalışsın
@@ -136,6 +135,12 @@ async def index(request: Request):
     return templates.TemplateResponse(request, "index.html", {"products": _PRODUCTS})
 
 
+def _inf_people(job) -> dict | None:
+    """Influencer hesapları: kitte kayıtlıysa oradan, yoksa (eski kitler) bellekten."""
+    stored = ((job.result or {}).get("influencers") or {}).get("people")
+    return stored or influencer_people(job.id)
+
+
 def _job_or_404(request: Request, job_id: str):
     job = request.app.state.jobs.get(job_id)
     if not job:
@@ -177,7 +182,7 @@ async def kit_page(job_id: str, request: Request):
     job = _job_or_404(request, job_id)
     return templates.TemplateResponse(request, "workspace.html",
                                       {"job": job, "recent": request.app.state.jobs.recent(40),
-                                       "inf_people": influencer_people(job.id)})
+                                       "inf_people": _inf_people(job)})
 
 
 @app.get("/kit/{job_id}/panes", response_class=HTMLResponse)
@@ -185,7 +190,7 @@ async def kit_panes(job_id: str, request: Request):
     job = _job_or_404(request, job_id)
     k = job.result if job.result and job.result.get("ok") else None
     return templates.TemplateResponse(request, "_panes.html", {"k": k, "media": (k or {}).get("media"),
-                                                               "inf_people": influencer_people(job.id)})
+                                                               "inf_people": _inf_people(job)})
 
 
 class ChatIn(BaseModel):
@@ -277,8 +282,9 @@ async def influencers_build(job_id: str, request: Request):
     svc: Services = request.app.state.services
     full = await influencer_build(svc.wiro, svc.apify, job.result, svc.settings.wiro_model)
     stored, people = influencer_split(full)
-    job.result["influencers"] = stored  # kalıcı: sadece kişisel olmayan kısım
-    until = influencer_put(job.id, people)  # kişi verisi: sadece bellekte, 1 saat
+    # Kullanıcı kararı: herkese açık ticari hesaplar kitte kalıcı saklanır (link ve yenilemede görünür)
+    job.result["influencers"] = {**stored, "people": people}
+    until = None
     request.app.state.jobs._save(job)
     return {**stored, "people": people, "people_expires_at": until}
 

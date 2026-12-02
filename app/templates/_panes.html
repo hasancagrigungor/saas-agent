@@ -107,7 +107,7 @@
   <div class="card">
     <h2>⭐ Influencer önerileri</h2>
     {% if not inf_people and (inf.counts or {}).recommendations %}
-    <p class="small muted" style="margin:-4px 0 10px">🔒 Gizlilik gereği influencer listesi kalıcı saklanmaz; 1 saat sonra silindi. Görmek için yeniden tara.</p>
+    <p class="small muted" style="margin:-4px 0 10px">Bu kitte influencer listesi kayıtlı değil (eski tarama). Görmek için yeniden tara.</p>
     {% endif %}
     <div class="table-scroll"><table>
       <thead><tr><th>Hesap</th><th>Seviye</th><th class="num">Takipçi</th><th class="num">Etkileşim</th><th>Neden uygun</th><th>Geçmiş işbirlikleri</th><th>Format</th></tr></thead>
@@ -122,7 +122,7 @@
           <td class="small">{{ (r.past_collabs or [])|join(", ") or "—" }}</td>
           <td class="small">{{ r.format }}</td>
         </tr>
-      {% else %}<tr><td colspan="7" class="muted">{{ "Liste silindi (1 saatlik saklama süresi doldu)." if (inf.counts or {}).recommendations else "Öneri için yeterli hesap bulunamadı." }}</td></tr>{% endfor %}
+      {% else %}<tr><td colspan="7" class="muted">{{ "Liste bu kitte kayıtlı değil; yeniden tara." if (inf.counts or {}).recommendations else "Öneri için yeterli hesap bulunamadı." }}</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </div>
@@ -155,7 +155,7 @@
       </article>
     {% endfor %}{% endfor %}
     </div>
-    <p class="small muted" style="margin:10px 0 0">Görseller Instagram'dan doğrudan yüklenir; bağlantı süresi dolduysa "Instagram'da aç" ile açılır. Paylaşımlar kalıcı saklanmaz.</p>
+    <p class="small muted" style="margin:10px 0 0">Görseller Instagram'dan doğrudan yüklenir; bağlantı süresi dolduysa "Instagram'da aç" ile açılır.</p>
   </div>
   {% endif %}
   {% if plan.campaigns %}
@@ -179,7 +179,7 @@
       <td class="num">{{ "{:,}".format(b.followers).replace(",", ".") if b.followers else "—" }}</td><td class="num">{{ b.avg_likes or "—" }}</td>
       <td class="small">{% if b.evidence_url %}<a href="{{ b.evidence_url }}" target="_blank" rel="noopener">↗ {{ b.evidence_url|host }}</a>{% else %}instagram{% endif %}</td></tr>{% endfor %}
     </tbody></table></div>
-    <div class="kvkk small">🔒 <b>KVKK:</b> Yalnızca ticari faaliyeti kanıtlı (reklam paylaşımı, işletme ya da doğrulanmış) herkese açık hesapların kullanıcı adı, takipçi/etkileşim sayısı ve reklam paylaşımı linki kullanılır. İsim, biyografi, iletişim bilgisi alınmaz. Influencer listesi veritabanına yazılmaz, kit linkinde ve PDF'te yer almaz; sunucu belleğinde en fazla 1 saat durup silinir. Kalıcı olan yalnızca strateji gözlemleri ve kampanya fikirleridir.</div>
+    <div class="kvkk small">Yalnızca ticari faaliyeti kanıtlı (reklam paylaşımı, işletme ya da doğrulanmış), herkese açık hesaplar listelenir. İsim, biyografi, iletişim bilgisi alınmaz.</div>
     {% if inf.errors %}<p class="small" style="color:var(--warn);margin:6px 0 0">Not: {% for key, v in inf.errors.items() %}{{ key }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
     <button class="btn sm" style="margin-top:10px" onclick="infBuild(this)">↻ Yeniden tara</button>
   </div>

@@ -99,10 +99,10 @@ def test_commercial_only_drops_accounts_without_evidence():
     assert "bio" not in kept[0]  # fazladan alan taşınmaz
 
 
-def test_influencer_people_never_persisted(tmp_path):
-    import time as _t
+def test_influencer_people_persisted_in_kit(tmp_path):
+    import sqlite3
     from fastapi.testclient import TestClient
-    from app.jobs import Job
+    from app.jobs import Job, JobStore
     from app.main import app
 
     calls = []
@@ -116,18 +116,11 @@ def test_influencer_people_never_persisted(tmp_path):
         app.state.services.wiro = w
         r = c.post("/api/kits/infkit/influencers")
         assert r.status_code == 200 and r.json()["people"]["recommendations"][0]["handle"] == "kampci.ayse"
-        # kalıcı kayıtta ve herkese açık iş API'sinde kullanıcı adı yok
-        import sqlite3
+        # kullanıcı kararı: liste kitte kalıcı (link ve yenilemede görünür)
         raw = sqlite3.connect(store.db).execute("SELECT result FROM kits WHERE id='infkit'").fetchone()[0]
-        assert "kampci.ayse" not in raw and "Sabah kahvesi testi" in raw
-        assert "kampci.ayse" not in c.get("/api/jobs/infkit").text
-        # bellekte varken sekmede görünür, süre dolunca görünmez
+        assert "kampci.ayse" in raw and "Sabah kahvesi testi" in raw
+        store.jobs.pop("infkit")  # bellekte değil, veritabanından okunsun
         assert "@kampci.ayse" in c.get("/kit/infkit/panes").text
-        until, people = inf._EPHEMERAL["infkit"]
-        inf._EPHEMERAL["infkit"] = (_t.time() - 1, people)
-        panes = c.get("/kit/infkit/panes").text
-        assert "@kampci.ayse" not in panes and "saklama süresi doldu" in panes and "Sabah kahvesi testi" in panes
-
 
 def test_purge_old_stored_people(tmp_path):
     from app.jobs import Job, JobStore

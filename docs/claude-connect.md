@@ -64,7 +64,7 @@ Kullanım: `/satis-kiti:kit https://www.hepsiburada.com/...`
 
 | Araç | Açıklama |
 |---|---|
-| `create_sales_kit(url, wait_seconds=120)` | Kiti başlatır, metin hazır olana kadar bekler, özet döner |
+| `create_sales_kit(url, wait_seconds=75)` | Kiti başlatır, metin hazır olana kadar bekler, özet döner |
 | `get_sales_kit(kit_id)` | Durum ve özet |
 | `sample_sales_kit()` | Örnek kit (anahtarsız) |
 | `list_sales_kits(limit=10)` | Anahtarınızla oluşturulan kitler |

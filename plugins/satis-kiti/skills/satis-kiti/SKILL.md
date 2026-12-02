@@ -11,7 +11,7 @@ Satış Kiti, KOBİ satıcıları için tek bir ürün linkinden şunları üret
 
 | Araç | Ne zaman |
 |---|---|
-| `create_sales_kit(url, wait_seconds=120)` | Kullanıcı ürün linki verdiğinde. Metin kiti 1-3 dk sürer. |
+| `create_sales_kit(url, wait_seconds=75)` | Kullanıcı ürün linki verdiğinde. Metin kiti 1-3 dk sürer. |
 | `get_sales_kit(kit_id)` | Önceki çağrı `next_step` döndürdüyse ya da kullanıcı eski bir kiti sorarsa. |
 | `sample_sales_kit()` | Kullanıcı "ne yapıyor, örnek göster" derse. Anahtar gerektirmez. |
 | `list_sales_kits(limit)` | Kullanıcı önceki kitlerini sorarsa (sadece canlı modda dolu). |

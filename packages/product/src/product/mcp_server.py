@@ -37,6 +37,9 @@ rakip fiyatları, müşteri şikâyet/övgüleri, satın alma öncesi soruları 
 - Sonucu özetlerken fiyat konumu, en önemli 3 şikâyet ve listing başlığını öne çıkar, kit_url linkini ver.
 """
 
+# Cloudflare gibi vekiller isteği ~100 sn'de keser; kalanı get_sales_kit ile sorulur
+MAX_WAIT = 80
+
 RO = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 
@@ -74,13 +77,13 @@ def build_server(client_for: ClientFactory, name: str = "satis-kiti") -> MCPServ
 
     @mcp.tool(title="Satış kiti oluştur",
               annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True))
-    async def create_sales_kit(ctx: Context, url: str, wait_seconds: int = 120) -> str:
+    async def create_sales_kit(ctx: Context, url: str, wait_seconds: int = 75) -> str:
         """Ürün linkinden Satış Kiti üretir: pazar fiyatları, rakipler, müşteri sesi analizi, listing metni,
-        görsel ve video. wait_seconds kadar (en çok 240) metin kitinin hazır olmasını bekler."""
+        görsel ve video. wait_seconds kadar (en çok 80) metin kitinin hazır olmasını bekler."""
         async with client_for(ctx) as (client, base):
             try:
                 started = await client.create_kit(url)
-                job = await _wait(client, started["id"], max(0, min(wait_seconds, 240)), ctx)
+                job = await _wait(client, started["id"], max(0, min(wait_seconds, MAX_WAIT)), ctx)
             except ProductError as e:
                 return _dump({"error": e.message, "status": e.status})
             job.setdefault("mode", started.get("mode"))

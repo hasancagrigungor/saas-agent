@@ -201,3 +201,22 @@ def test_dedupe_market_keeps_origin_first_then_price():
     m = dedupe_market([{"site": "a", "seller": "X", "price": 300}, {"site": "hb", "seller": "S", "price": 250, "origin": True},
                        {"site": "a", "seller": "x ", "price": 300}, {"site": "b", "seller": "Y", "price": 200}])
     assert [(r["site"], r["price"]) for r in m] == [("hb", 250), ("b", 200), ("a", 300)]
+
+
+def test_akakce_picks_variant_closest_to_page_price():
+    from app.search.sources import akakce_cards, akakce_product_links
+    html = ('<a href="/termos/en-ucuz-stanley-classic-1-litre-ozel-seri-fiyati,1.html">A</a> En Ucuz 7.670 , 65 TL TEK FİYAT '
+            '<a href="/termos/en-ucuz-stanley-classic-1-litre-yesil-fiyati,2.html">B</a> En Ucuz 2.899 , 00 TL +7 FİYAT '
+            '<a href="/termos/en-ucuz-stanley-classic-1-litre-siyah-fiyati,3.html">C</a> En Ucuz 2.950 , 00 TL +1 FİYAT')
+    cards = akakce_cards(html)
+    assert [(c["price"], c["sellers"]) for c in cards] == [(7670.65, 1), (2899.0, 8), (2950.0, 2)]
+    links = akakce_product_links(html, "Stanley Classic 1 Litre", "Stanley", limit=2, ref_price=2649)
+    assert [l.rsplit(",", 1)[1] for l in links] == ["2.html", "3.html"]  # pahalı özel seri elendi
+
+
+def test_akakce_offer_page_rejected_when_far_from_price():
+    from app.pipeline import offers_match_price
+    wrong = [{"price": p} for p in (7008.64, 7075.02, 7491.2, 7690.18)]
+    right = [{"price": p} for p in (2499.0, 2649.0, 2899.0)]
+    assert offers_match_price(wrong, 2649) is False and offers_match_price(right, 2649) is True
+    assert offers_match_price(wrong, None) is True

@@ -68,6 +68,16 @@ def flag_outliers(market: list[dict], fallback_price: float | None = None) -> li
     return market
 
 
+def offers_match_price(offers: list[dict], ref_price: float | None) -> bool:
+    """Akakçe ürün sayfasının tekliflerinin medyanı ürünün fiyatına yakın mı (0.6x-1.6x)?
+    Değilse sayfa yanlış varyanttır (ör. aynı adlı pahalı özel seri)."""
+    prices = sorted(o["price"] for o in offers if o.get("price"))
+    if not prices or not ref_price:
+        return True
+    med = prices[len(prices) // 2]
+    return 0.6 <= med / ref_price <= 1.6
+
+
 def dedupe_market(market: list[dict]) -> list[dict]:
     """Aynı site + satıcı + fiyat bir kez; bu sayfa en üstte, kalanlar fiyata göre."""
     seen, out = set(), []
@@ -137,7 +147,8 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
         out = [first]
         res = first[3]
         if res.ok:
-            for link in akakce_product_links(res.result.html, query, product.get("brand"), limit=2):
+            for link in akakce_product_links(res.result.html, query, product.get("brand"), limit=2,
+                                             ref_price=product.get("price")):
                 out.append(await grab(link, "market_offers", {"target": target}))
         return out
 
@@ -198,6 +209,15 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
         if d.role == "market_offers":
             # Akakçe ürün sayfası: her satıcı teklifi ayrı satır (en ucuz 15)
             offers_ = sorted((l for l in d.listings if l.get("price")), key=lambda l: l["price"])[:15]
+            ref = product.get("price")
+            if offers_ and ref:
+                med = offers_[len(offers_) // 2]["price"]
+                if not offers_match_price(offers_, ref):
+                    # yanlış varyant (ör. aynı adlı pahalı özel seri): tekliflerini pazar kartına katma
+                    rejected.append({"site": "akakce.com", "url": d.url, "name": d.product_name, "price": med,
+                                     "same_product": "no", "source_kind": "comparison",
+                                     "reason": f"Akakçe sayfasının medyan fiyatı ({med:.0f} TL) bu ürünün fiyatından çok farklı"})
+                    continue
             if offers_ and d.same_product != "no":
                 for l in offers_:
                     market.append({

@@ -8,19 +8,41 @@ from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from .config import get_settings
 from . import keystore, pipeline
 from .jobs import JobStore
+from .pdf import html_to_pdf
+from .search.sources import slug as slugify_filename
 from .extract.structured import extract_product, simplify_text
 from .services import Services
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 templates = Jinja2Templates(directory="app/templates")
+
+ROLE_TR = {"origin": "ürün sayfası", "reviews": "yorumlar", "market_search": "Akakçe arama",
+           "market_offers": "Akakçe satıcılar", "offer": "diğer satıcı", "voice": "müşteri sesi",
+           "competitor": "rakip fiyatı"}
+
+
+def _tl(v) -> str:
+    if v is None or v == "":
+        return "—"
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    s = f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return (s[:-3] if s.endswith(",00") else s) + " TL"
+
+
+templates.env.filters["tl"] = _tl
+templates.env.filters["host"] = lambda u: (urlparse(u or "").hostname or "").removeprefix("www.")
+templates.env.filters["role"] = lambda r: ROLE_TR.get(r, r)
 
 
 @asynccontextmanager
@@ -77,7 +99,49 @@ def _check_url(url: str) -> str:
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    return templates.TemplateResponse(request, "index.html")
+    return templates.TemplateResponse(request, "index.html", {"recent": request.app.state.jobs.recent(8)})
+
+
+def _job_or_404(request: Request, job_id: str):
+    job = request.app.state.jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "Kit bulunamadı.")
+    return job
+
+
+@app.get("/kit/{job_id}", response_class=HTMLResponse)
+async def kit_page(job_id: str, request: Request):
+    """Paylaşılabilir Satış Kiti dashboard'u (linki açan herkes görür)."""
+    return templates.TemplateResponse(request, "kit.html", {"job": _job_or_404(request, job_id)})
+
+
+@app.get("/kit/{job_id}/sections", response_class=HTMLResponse)
+async def kit_sections(job_id: str, request: Request):
+    job = _job_or_404(request, job_id)
+    if not job.result or not job.result.get("ok"):
+        return HTMLResponse("")
+    return templates.TemplateResponse(request, "_sections.html", {"k": job.result, "media": job.result.get("media")})
+
+
+@app.get("/kit/{job_id}/pdf")
+async def kit_pdf(job_id: str, request: Request):
+    """Tek tıkla PDF: aynı bölümler, video kapak görseli ve linkiyle."""
+    job = _job_or_404(request, job_id)
+    if not job.result or not job.result.get("ok"):
+        raise HTTPException(409, "Kit henüz hazır değil.")
+    link = str(request.base_url).rstrip("/") + f"/kit/{job.id}"
+    html = templates.get_template("print.html").render(
+        k=job.result, media=job.result.get("media"), link=link,
+        created=time.strftime("%d.%m.%Y %H:%M", time.localtime(job.created_at)),
+    )
+    svc: Services = request.app.state.services
+    try:
+        pdf = await html_to_pdf(svc.playwright, html)
+    except Exception as e:
+        raise HTTPException(500, f"PDF oluşturulamadı: {type(e).__name__}")
+    name = slugify_filename((job.result.get("product") or {}).get("name") or "urun")
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="satis-kiti-{name}.pdf"'})
 
 
 @app.post("/api/fetch")

@@ -1,0 +1,77 @@
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.jobs import Job
+from tests.test_analyze import model_output
+
+RESULT = {
+    "ok": True, "product": {"name": "Stanley Classic Termos 1 L", "brand": "Stanley", "price": 2649.0},
+    "category": "Termos", "use_case": "Sıcak içecek taşıma",
+    "market": [
+        {"site": "hepsiburada.com", "url": "https://hb.com/p", "origin": True, "via": "scrapedo", "price": 2649.0,
+         "in_stock": True, "seller": "ENKA", "price_source": "jsonld"},
+        {"site": "akakce.com", "url": "https://ak.com/p", "origin": False, "via": "scrapedo", "price": 2399.0,
+         "in_stock": None, "seller": "X · Trendyol", "price_source": "akakce_offer", "outlier": False},
+    ],
+    "price_position": {"low": 2399.0, "high": 2649.0, "this": 2649.0, "sites": 2, "pct": 100},
+    "competitors": [{"name": "Thermos King", "price": 1899.0, "why_compared": "Benzer", "advantage": "Büyük",
+                     "disadvantage": "Ağır", "url": "https://ak.com/c", "match": "yes"}],
+    "fetch_log": [{"url": "https://hb.com/p", "role": "origin", "attempts": [{"provider": "scrapedo", "ok": True}]},
+                  {"url": "https://x.com/y", "role": "voice", "attempts": [{"provider": "scrapedo", "ok": False}]}],
+    "voice_sources": [{"site": "sikayetvar.com", "url": "https://sikayetvar.com/stanley"}],
+    "insights": {**model_output(), "market_insight": {"insight": "İ", "price_advice": "Fiyatı koru", "position": "Bu ürün 2 satıcı arasında"},
+                 "source_count": {"reviews": 3, "questions": 1, "web": 1}},
+    "media": {"source_image": "https://img/p.jpg", "image": {"url": "https://fal/scene.jpg"},
+              "video": {"url": "https://fal/clip.mp4", "cover_image": "https://fal/scene.jpg", "duration_s": 5},
+              "brief": {"scene": "Kamp", "voiceover": "Sıcak kalır."}, "errors": {}},
+    "wiro_spent_usd": 0.22,
+}
+# insights.praises source_urls alanı postprocess'ten gelir; şablon boş listeyle de çalışmalı
+for x in RESULT["insights"]["praises"] + RESULT["insights"]["complaints"]:
+    x["source_urls"] = ["https://hb.com/p"]
+
+
+def client_with_job(status="done", result=RESULT):
+    from app.main import app
+    c = TestClient(app)
+    c.__enter__()
+    store = app.state.jobs
+    job = Job(id="kit1", url="https://hb.com/p", status=status, result=result)
+    store.jobs[job.id] = job
+    return c, app
+
+
+def test_index_and_kit_page_render_all_sections():
+    c, _ = client_with_job()
+    try:
+        assert "Kiti oluştur" in c.get("/").text
+        html = c.get("/kit/kit1").text
+        title = RESULT["insights"]["copy"]["title"]
+        assert title in html  # dict.copy metodu yerine "copy" alanı okunmalı
+        for needle in ("Pazar kartı", "2.649 TL", "2.399 TL", "Thermos King", "Müşteri sesi", "Isı koruma",
+                       "Ürün sayfası metni", "https://fal/clip.mp4", "Kaynak izi", "sikayetvar.com", "/kit/kit1/pdf"):
+            assert needle in html, needle
+        assert 'style="display:none"' in html  # iş bitti: ilerleme paneli gizli
+        assert "Kapak sızdırması" in c.get("/kit/kit1/sections").text
+    finally:
+        c.__exit__(None, None, None)
+
+
+def test_kit_running_shows_progress_and_disabled_pdf():
+    c, _ = client_with_job(status="running", result=None)
+    try:
+        html = c.get("/kit/kit1").text
+        assert "Ajan çalışıyor" in html and "pointer-events:none" in html
+        assert c.get("/kit/kit1/sections").text == ""
+        assert c.get("/kit/kit1/pdf").status_code == 409
+        assert c.get("/kit/yok").status_code == 404
+    finally:
+        c.__exit__(None, None, None)
+
+
+def test_print_template_renders():
+    from app.main import templates
+    html = templates.get_template("print.html").render(k=RESULT, media=RESULT["media"], link="http://x/kit/kit1", created="02.12.2026")
+    assert "Satış Kiti" in html and "https://fal/clip.mp4" in html and "printonly" in html

@@ -148,3 +148,13 @@ def test_akakce_product_links_skip_popular_header_links():
     assert links[0] == "https://www.akakce.com/termos/en-ucuz-stanley-klasik-vakumlu-1-lt-celik-fiyati,522197171.html"
     assert all("iphone" not in l and "grand-theft" not in l for l in links)
 
+
+
+def test_flag_outliers_uses_origin_price():
+    from app.pipeline import flag_outliers
+    m = flag_outliers([{"price": 2649.0, "origin": True}, {"price": 7670.65}, {"price": 2399.0}])
+    assert [x["outlier"] for x in m] == [False, True, False]
+    # ürün fiyatı yoksa ve 3'ten az fiyat varsa kimse işaretlenmez
+    assert [x["outlier"] for x in flag_outliers([{"price": 100.0}, {"price": 900.0}])] == [False, False]
+    m = flag_outliers([{"price": 100.0}, {"price": 110.0}, {"price": 120.0}, {"price": 1000.0}])
+    assert [x["outlier"] for x in m] == [False, False, False, True]

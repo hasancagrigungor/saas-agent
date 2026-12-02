@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satış Kiti · {{ (job.result.product.name if job.result and job.result.product else "hazırlanıyor")|truncate(60) }}</title>
+<style>{% include "_style.css" %}
+.printonly { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/">Satış<span>Kiti</span></a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" onclick="share()">🔗 Linki kopyala</button>
+      <a class="btn primary" id="pdf" href="/kit/{{ job.id }}/pdf" {% if job.status not in ("text_ready", "done") %}style="pointer-events:none;opacity:.5"{% endif %}>⬇ PDF indir</a>
+    </div>
+  </header>
+
+  <div class="card" id="progress" {% if job.status == "done" %}style="display:none"{% endif %}>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+      <h2 style="margin:0">⚙ Ajan çalışıyor</h2>
+      <span class="muted small">Geçen süre <span class="timer" id="timer">0</span> sn</span>
+    </div>
+    <p class="small muted" style="margin:4px 0 12px;word-break:break-all">{{ job.url }}</p>
+    <div class="grid g2">
+      <ul class="steps" id="steps"></ul>
+      <div class="log" id="log"></div>
+    </div>
+    <p id="err" class="small" style="color:var(--bad);margin:10px 0 0"></p>
+  </div>
+
+  <div id="sections">{% if job.result and job.result.ok %}{% with k = job.result, media = job.result.media %}{% include "_sections.html" %}{% endwith %}{% endif %}</div>
+  <footer class="note">Satış Kiti · Wiro + Scrape.do + fal · Buildathon '26</footer>
+</div>
+<script>
+const JOB = {{ job.id|tojson }};
+const STEPS = [
+  ["origin", "Ürün sayfası canlı çekiliyor", "Scrape.do"],
+  ["search", "Satıcılar, şikâyetler ve rakipler aranıyor", "Wiro web arama"],
+  ["fetch", "Kaynak sayfalar çekiliyor", "Scrape.do"],
+  ["extract", "Fiyat, stok ve yorumlar çıkarılıyor", "Wiro"],
+  ["analyze", "Müşteri sesi analizi ve satış metni", "Wiro"],
+  ["image", "Kullanım sahnesi görseli", "fal"],
+  ["video", "5 sn ürün videosu", "fal"],
+];
+const STAGE_TO_STEP = {
+  origin_fetch: ["origin", "run"], origin_done: ["origin", "ok"], search: ["search", "run"],
+  search_done: ["search", "ok", "fetch", "run"], page_fetched: ["fetch", "run"], extract: ["fetch", "ok", "extract", "run"],
+  market_ready: ["extract", "ok"], analyze: ["analyze", "run"], kit_ready: ["analyze", "ok"],
+  media_brief: ["image", "run"], image_start: ["image", "run"], image_ready: ["image", "ok", "video", "run"],
+  image_failed: ["image", "err"], video_start: ["video", "run"], video_ready: ["video", "ok"], video_failed: ["video", "err"],
+};
+const LABEL = {
+  origin_fetch: "Ürün sayfası çekiliyor", origin_done: "Ürün sayfası alındı", search: "Wiro web'de arıyor",
+  search_done: "Arama bitti", page_fetched: "Sayfa", extract: "Wiro çıkarım yapıyor", market_ready: "Pazar kartı hazır",
+  analyze: "Wiro analiz ediyor", kit_ready: "Satış metni hazır", media_brief: "Wiro sahneyi yazıyor",
+  image_start: "fal görsel üretiyor", image_progress: "fal görsel", image_ready: "Görsel hazır", image_failed: "Görsel hatası",
+  video_start: "fal video üretiyor", video_progress: "fal video", video_ready: "Video hazır", video_failed: "Video hatası",
+  media_wait: "Video bekleniyor", job_end: "Bitti",
+};
+const state = {}; let since = 0, t0 = null, lastStatus = {{ job.status|tojson }}, sectionsLoaded = {{ "true" if job.status == "done" else "false" }};
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+
+function renderSteps() {
+  document.getElementById("steps").innerHTML = STEPS.map(([k, label, who]) => {
+    const s = state[k] || "";
+    const ic = s === "ok" ? "✓" : s === "err" ? "!" : s === "run" ? "…" : "·";
+    return `<li class="${s}"><span class="ic">${ic}</span><span>${label} <span class="muted small">· ${who}</span></span></li>`;
+  }).join("");
+}
+function apply(ev) {
+  const m = STAGE_TO_STEP[ev.stage];
+  if (m) for (let i = 0; i < m.length; i += 2) if (state[m[i]] !== "ok" || m[i + 1] !== "run") state[m[i]] = m[i + 1];
+  if (!t0 && ev.t) t0 = ev.t;
+  let txt = LABEL[ev.stage] || ev.stage;
+  if (ev.stage === "page_fetched") txt += `: ${host(ev.url)} ${ev.ok ? "✓ " + (ev.via || "") : "✗"}`;
+  else if (ev.status) txt += `: ${ev.status}`;
+  else if (ev.query) txt += `: "${ev.query}"`;
+  else if (ev.pages) txt += `: ${ev.pages} sayfa`;
+  else if (ev.sites !== undefined) txt += `: ${ev.sites} fiyat, ${ev.competitors ?? 0} rakip, ${ev.reviews} yorum`;
+  else if (ev.reason) txt += `: ${ev.reason}`;
+  const el = document.getElementById("log");
+  const sec = ev.t && t0 ? Math.round(ev.t - t0) : "";
+  el.insertAdjacentHTML("beforeend", `<div><span class="t">${sec}s</span>${esc(txt)}</div>`);
+  el.scrollTop = el.scrollHeight;
+}
+async function loadSections() {
+  const r = await fetch(`/kit/${JOB}/sections`);
+  if (r.ok) document.getElementById("sections").innerHTML = await r.text();
+}
+async function poll() {
+  try {
+    const r = await fetch(`/api/jobs/${JOB}?since=${since}`);
+    const d = await r.json();
+    d.events.forEach(apply); since = d.next; renderSteps();
+    document.getElementById("timer").textContent = Math.round(d.elapsed_s);
+    if (d.status !== lastStatus || (d.events.some(e => ["image_ready", "video_ready"].includes(e.stage)))) {
+      if (["text_ready", "done"].includes(d.status)) {
+        await loadSections();
+        const pdf = document.getElementById("pdf"); pdf.style.pointerEvents = ""; pdf.style.opacity = "";
+      }
+      lastStatus = d.status;
+    }
+    if (d.status === "failed") { document.getElementById("err").textContent = d.error || "İş başarısız oldu."; return; }
+    if (d.status === "done") { setTimeout(() => document.getElementById("progress").style.display = "none", 4000); return; }
+  } catch (e) { /* ağ hatası: tekrar dene */ }
+  setTimeout(poll, 1500);
+}
+function cp(btn) {
+  const el = btn.parentElement.querySelector("[data-copy]");
+  navigator.clipboard.writeText(el.innerText.trim()).then(() => { btn.textContent = "Kopyalandı"; setTimeout(() => btn.textContent = "Kopyala", 1500); });
+}
+function share() { navigator.clipboard.writeText(location.href); }
+renderSteps();
+if (!sectionsLoaded) poll();
+</script>
+</body>
+</html>

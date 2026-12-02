@@ -46,6 +46,25 @@ async def _safe(coro, errors: dict, key: str, default):
         return default
 
 
+def flag_outliers(market: list[dict], fallback_price: float | None = None) -> list[dict]:
+    """Uç fiyatlar (set/paket ilanı, hatalı okuma) aralığı bozmasın.
+
+    Referans: ürün sayfasının kendi fiyatı; yoksa gerçek medyan. Referansın 0.5x-2x dışı uç değerdir.
+    Ürün sayfasının kendisi asla uç değer sayılmaz.
+    """
+    origin = next((m["price"] for m in market if m.get("origin") and m.get("price")), None)
+    ref = origin or fallback_price
+    if not ref:
+        ps = sorted(m["price"] for m in market if m.get("price"))
+        if len(ps) >= 3:
+            n = len(ps)
+            ref = ps[n // 2] if n % 2 else (ps[n // 2 - 1] + ps[n // 2]) / 2
+    for m in market:
+        m["outlier"] = bool(ref and m.get("price") and not m.get("origin")
+                            and not (0.5 * ref <= m["price"] <= 2 * ref))
+    return market
+
+
 def _host(url: str) -> str:
     return (urlparse(url).hostname or "").removeprefix("www.")
 
@@ -209,11 +228,7 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
 
     origin_row = next((m for m in market if m["origin"]), None)
     this_price = origin_row["price"] if origin_row else product.get("price")
-    # Uç fiyatlar (set/paket ilanları, hatalı okuma) aralığı bozmasın: medyanın 0.5x-2x dışı
-    all_prices = sorted(m["price"] for m in market if m.get("price"))
-    median = all_prices[len(all_prices) // 2] if all_prices else None
-    for m in market:
-        m["outlier"] = bool(median and m.get("price") and not (0.5 * median <= m["price"] <= 2 * median))
+    market = flag_outliers(market, product.get("price"))
     prices = [m["price"] for m in market if m.get("price") and not m["outlier"]]
     position = None
     if prices and this_price:

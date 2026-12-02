@@ -9,6 +9,7 @@ from .fetch.apify_pool import ApifyPool
 from .fetch.chain import FetchChain
 from .fetch.playwright_fetcher import PlaywrightFetcher
 from .fetch.scrapedo import ScrapeDoFetcher
+from .search.gemini import GeminiSearch
 
 
 class Services:
@@ -16,6 +17,7 @@ class Services:
         self.settings = settings
         self.http = httpx.AsyncClient(follow_redirects=True)
         self.apify = ApifyPool(settings.apify_token_list, client=self.http)
+        self.gemini = GeminiSearch(settings.gemini_api_key, model=settings.gemini_model, client=self.http)
         self.playwright = PlaywrightFetcher(timeout=settings.playwright_timeout)
 
         available = {

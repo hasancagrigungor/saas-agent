@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     wiro_api_key: str = ""
     wiro_api_secret: str = ""
     fal_key: str = ""
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
 
     fetch_chain: str = "scrapedo,playwright,apify"
     scrapedo_timeout: float = 60

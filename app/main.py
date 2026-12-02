@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import logging
 import time
@@ -94,6 +95,74 @@ async def api_fetch(body: FetchIn, request: Request):
     return out
 
 
+class DiscoverIn(BaseModel):
+    url: str
+    fetch_offers: bool = True
+    max_offers: int = 5
+
+
+@app.post("/api/discover")
+async def api_discover(body: DiscoverIn, request: Request):
+    """Ürün sayfası -> Gemini web arama ile diğer satıcılar + müşteri sesi kaynakları
+    -> diğer satıcı sayfaları fetch zinciriyle (Scrape.do önce) canlı çekilir."""
+    rate_limit(request)
+    url = _check_url(body.url)
+    svc: Services = request.app.state.services
+    if not svc.gemini.enabled:
+        raise HTTPException(503, "GEMINI_API_KEY tanımlı değil.")
+
+    origin = await svc.fetch_chain.fetch(url)
+    if not origin.ok:
+        return {"ok": False, "stage": "origin", "origin": origin.summary()}
+    product = origin.result.meta.get("product") or extract_product(origin.result.html)
+
+    offers_task = svc.gemini.find_offers(product, exclude_url=url, limit=body.max_offers)
+    voice_task = svc.gemini.find_voice_sources(product)
+    offers, voice = await asyncio.gather(offers_task, voice_task, return_exceptions=True)
+    errors = {}
+    if isinstance(offers, Exception):
+        errors["offers"], offers = str(offers), []
+    if isinstance(voice, Exception):
+        errors["voice"], voice = str(voice), []
+
+    market = [{
+        "site": urlparse(url).hostname, "url": url, "via": origin.result.via, "origin": True,
+        "price": product.get("price"), "currency": product.get("currency"),
+        "in_stock": product.get("in_stock"), "rating": product.get("rating"),
+    }]
+    if body.fetch_offers and offers:
+        sem = asyncio.Semaphore(4)
+
+        async def grab(o: dict) -> dict:
+            async with sem:
+                res = await svc.fetch_chain.fetch(o["url"])
+            row = {**o, "via": None, "price": None, "in_stock": None, "attempts": res.summary()["attempts"]}
+            if res.ok:
+                p = res.result.meta.get("product") or {}
+                row.update(via=res.result.via, price=p.get("price"), currency=p.get("currency"),
+                           in_stock=p.get("in_stock"), rating=p.get("rating"), name=p.get("name"))
+            return row
+
+        market += await asyncio.gather(*(grab(o) for o in offers[: body.max_offers]))
+
+    prices = [m["price"] for m in market if m.get("price")]
+    position = None
+    if prices and product.get("price"):
+        lo, hi = min(prices), max(prices)
+        position = {"low": lo, "high": hi, "this": product["price"],
+                    "pct": round((product["price"] - lo) / (hi - lo) * 100) if hi > lo else 50}
+
+    return {
+        "ok": True,
+        "product": product,
+        "market": market,
+        "price_position": position,
+        "voice_sources": voice,
+        "errors": errors,
+        "origin_attempts": origin.summary()["attempts"],
+    }
+
+
 @app.get("/admin/health")
 async def health(request: Request, refresh: bool = False):
     svc: Services = request.app.state.services
@@ -105,5 +174,6 @@ async def health(request: Request, refresh: bool = False):
         "scrapedo": bool(s.scrapedo_token),
         "wiro": bool(s.wiro_api_key),
         "fal": bool(s.fal_key),
+        "gemini": bool(s.gemini_api_key),
         "apify_tokens": svc.apify.health(),
     }

@@ -12,15 +12,15 @@ pip install productkit            # istemci + CLI
 pip install "productkit[mcp]"     # + MCP sunucusu
 ```
 
-## Demo modu (anahtar gerekmez)
+## Anahtarsız kullanım
 
-API anahtarı vermezseniz istekler demo modunda çalışır: ücretli servis çağrılmaz, gerçek bir çalıştırmanın kayıtlı örnek kiti döner.
+API anahtarı vermeden de çalışır. produck.tr'de anahtarsız istekler saatlik limitle gerçek kit üretir; sunucu `DEMO_LIVE=false` ile çalışıyorsa ücretli servis çağrılmaz ve kayıtlı örnek kit döner (yanıtta `mode: "demo"`).
 
 ```python
 from product import Product, summarize
 
-p = Product(base_url="https://produck.tr")      # ya da PRODUCT_API_URL
-print(summarize(p.sample(), p.base_url))
+p = Product()                                # varsayılan: https://produck.tr
+print(summarize(p.sample(), p.base_url))     # örnek kit, maliyetsiz
 ```
 
 ## Canlı mod
@@ -46,7 +46,7 @@ product pdf <kit_id> -o kit.pdf
 ## MCP sunucusu
 
 ```bash
-uvx --from "productkit[mcp]" product-mcp                    # stdio, demo modu
+uvx --from "productkit[mcp]" product-mcp                    # stdio, anahtarsız
 PRODUCT_API_KEY=sk_live_... PRODUCT_API_URL=https://produck.tr uvx --from "productkit[mcp]" product-mcp
 ```
 
@@ -66,4 +66,4 @@ Claude Desktop (`claude_desktop_config.json`):
 }
 ```
 
-Uzak sürüm sunucunun `/mcp` adresindedir; claude.ai'de "özel bağlayıcı" olarak eklenebilir.
+Uzak sürüm `https://produck.tr/mcp` adresindedir; Claude'da (Ayarlar → Bağlayıcılar → Özel bağlayıcı ekle) ve ChatGPT'de (Eklentiler → Ekle → Özel MCP sunucusu ekle) URL ile eklenebilir. Kurulum: https://produck.tr/connect

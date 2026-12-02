@@ -114,3 +114,31 @@ def test_remote_mcp_rejects_get_and_delete(client):
     for m in ("GET", "DELETE"):
         r = c.request(m, "/mcp", headers={"Accept": "text/event-stream"})
         assert r.status_code == 405 and r.headers["allow"] == "POST"
+
+
+def test_public_docs_and_privacy_pages(client):
+    c, _ = client
+    for path, needle in (("/connect", "/mcp"), ("/privacy", "Service providers")):
+        r = c.get(path)
+        assert r.status_code == 200 and needle in r.text
+
+
+def test_mcp_kit_is_text_only(client, monkeypatch):
+    c, app = client
+    seen = {}
+    monkeypatch.setattr("app.api_v1.get_settings", lambda: type("S", (), {"demo_live": True})())
+    monkeypatch.setattr("app.api_v1._ready", lambda svc: None)
+
+    def start(svc, url, runner):
+        seen["runner"] = runner
+        from app.jobs import Job
+        job = Job(id="t1", url=url, status="done", result={"ok": True, "product": {"name": "X"}})
+        app.state.jobs.jobs[job.id] = job
+        return job
+
+    monkeypatch.setattr(app.state.jobs, "start", start)
+    res = _rpc(c, "tools/call", {"name": "create_sales_kit", "arguments": {"url": "https://www.trendyol.com/x"}})
+    data = json.loads(res["result"]["content"][0]["text"])
+    assert data["mode"] == "demo_live" and "media" not in data
+    import inspect
+    assert "body.media" in inspect.getsource(seen["runner"])

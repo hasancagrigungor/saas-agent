@@ -474,5 +474,8 @@ from starlette.routing import Route  # noqa: E402
 from .api_v1 import router as v1_router  # noqa: E402
 from .mcp_remote import MCPEndpoint  # noqa: E402
 
+from .pages import router as pages_router  # noqa: E402
+
 app.include_router(v1_router)
+app.include_router(pages_router)
 app.router.routes.append(Route("/mcp", MCPEndpoint(), methods=["GET", "POST", "DELETE"]))

@@ -1,0 +1,61 @@
+{% extends "legal/_base.html" %}
+{% block title %}Privacy Policy{% endblock %}
+{% block body %}
+<h1>Privacy Policy</h1>
+<p class="muted">Produck (Satış Kiti) · {{ base }} · Last updated {{ updated }}</p>
+
+<p class="tr"><b>Türkçe özet:</b> Produck hesap, ad, e-posta ya da ödeme bilgisi toplamaz. Yalnızca gönderdiğiniz ürün linkini ve ondan üretilen satış kitini saklar; kitler linki bilen herkese açıktır. Sayfaları çekmek ve analiz etmek için aşağıdaki hizmet sağlayıcıları kullanılır. Sohbet geçmişinize erişmeyiz. İletişim: {{ contact }}</p>
+
+<p>This policy explains what the Produck website, REST API and MCP connector (<code>{{ base }}/mcp</code>, used from Claude, ChatGPT and other assistants) collect and how that data is used. Produck is operated by {{ operator }}.</p>
+
+<h2>What we collect</h2>
+<ul>
+  <li><b>Product links you submit</b> and the sales kit generated from them: product details, prices, competitor products, and summaries and short quotes from public reviews and complaint pages. Reviewer names, e-mail addresses and phone numbers are removed before storage.</li>
+  <li><b>Tool inputs only.</b> Through the connector we receive the arguments of each tool call (a product URL, a kit id, a number). We do not receive or request your conversation, chat history, memory or files.</li>
+  <li><b>Technical data:</b> the IP address of each request (as forwarded by Cloudflare) is used in memory for rate limiting and appears in server access logs.</li>
+  <li><b>API key holders:</b> the name you registered with, a hash of your key and the ids of kits created with it.</li>
+</ul>
+<p>We do not collect account profiles, names, e-mail addresses, payment details, or cookies for tracking or advertising.</p>
+
+<h2>How we use it</h2>
+<ul>
+  <li>To fetch the product page and public sources and produce the sales kit you asked for</li>
+  <li>To show the kit on its page, export it as PDF and return it through the API and connector</li>
+  <li>To enforce usage limits, prevent abuse and debug failures</li>
+</ul>
+<p>We do not sell data and do not use it for advertising.</p>
+
+<h2>Visibility of kits</h2>
+<p>Kits are not tied to a personal account. Anyone with a kit's link can view it, and recent kits may be listed on the Produck web app. Do not submit links you want to keep private.</p>
+
+<h2>Service providers</h2>
+<p>To produce a kit we send the product URL, page contents and derived text to:</p>
+<table>
+  <tr><th>Provider</th><th>Purpose</th></tr>
+  <tr><td>Scrape.do, Apify</td><td>Fetching product, seller, review and complaint pages</td></tr>
+  <tr><td>Wiro (models from Google and OpenAI), Google Gemini</td><td>Web search, extraction, analysis and writing the listing copy</td></tr>
+  <tr><td>fal</td><td>Product images and video on the Produck website only; not used by the MCP connector</td></tr>
+  <tr><td>Cloudflare</td><td>Network proxy and protection for {{ base }}</td></tr>
+</table>
+<p>These providers process the data under their own terms and policies.</p>
+
+<h2>Storage and retention</h2>
+<ul>
+  <li>Kits are stored on our server until deleted. You can ask for a kit to be deleted at any time.</li>
+  <li>Rate-limit counters are kept in memory for at most one hour.</li>
+  <li>Server access logs are rotated automatically and older entries are deleted.</li>
+  <li>API keys are kept until revoked.</li>
+</ul>
+
+<h2>Your rights</h2>
+<p>You can ask us to delete a kit or an API key, or ask what we hold about a request you made, by writing to the contact below with the kit link or id. Requests under KVKK (Law No. 6698) and GDPR are handled at the same address.</p>
+
+<h2>Children</h2>
+<p>Produck is a business tool and is not directed at children.</p>
+
+<h2>Changes</h2>
+<p>We will update this page when our practices change and change the date above.</p>
+
+<h2>Contact</h2>
+<p>{{ operator }} · <a href="mailto:{{ contact }}">{{ contact }}</a></p>
+{% endblock %}

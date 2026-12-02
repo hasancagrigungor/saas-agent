@@ -1,18 +1,18 @@
 ---
 name: satis-kiti
-description: Kullanıcı bir pazaryeri ürün linki (Hepsiburada, Trendyol, Amazon TR, n11 …) paylaşıp rakip fiyatı, fiyat konumu, müşteri yorumları/şikâyetleri, ürün açıklaması/listing metni ya da ürün görseli/videosu istediğinde satis-kiti MCP araçlarıyla Satış Kiti çıkarmak için kullan.
+description: Kullanıcı bir pazaryeri ürün linki (Hepsiburada, Trendyol, Amazon TR, n11 …) paylaşıp rakip fiyatı, fiyat konumu, müşteri yorumları/şikâyetleri, ya da ürün açıklaması/listing metni istediğinde satis-kiti MCP araçlarıyla Satış Kiti çıkarmak için kullan.
 ---
 
 # Satış Kiti
 
-Satış Kiti, KOBİ satıcıları için tek bir ürün linkinden şunları üretir: pazar kartı (satıcılar ve fiyatlar), rakip ürünler, müşteri sesi analizi (övgü, şikâyet, satın alma öncesi sorular), satışa hazır listing metni, kullanım sahnesi görseli ve 5 sn video.
+Satış Kiti, KOBİ satıcıları için tek bir ürün linkinden şunları üretir: pazar kartı (satıcılar ve fiyatlar), rakip ürünler, müşteri sesi analizi (övgü, şikâyet, satın alma öncesi sorular) ve satışa hazır listing metni.
 
 ## Araçlar (satis-kiti MCP sunucusu)
 
 | Araç | Ne zaman |
 |---|---|
 | `create_sales_kit(url, wait_seconds=75)` | Kullanıcı ürün linki verdiğinde. Metin kiti 1-3 dk sürer. |
-| `get_sales_kit(kit_id)` | Önceki çağrı `next_step` döndürdüyse ya da kullanıcı eski bir kiti sorarsa. |
+| `get_sales_kit(kit_id)` | Önceki çağrı `pending` döndürdüyse ya da kullanıcı eski bir kiti sorarsa. |
 | `sample_sales_kit()` | Kullanıcı "ne yapıyor, örnek göster" derse. Anahtar gerektirmez. |
 | `list_sales_kits(limit)` | Kullanıcı önceki kitlerini sorarsa (sadece canlı modda dolu). |
 

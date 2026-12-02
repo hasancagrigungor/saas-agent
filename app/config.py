@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     rate_limit_per_hour: int = 10
     # true: anahtarsız API/MCP istekleri de gerçek kit üretir (IP limitiyle). false: örnek kit döner
     demo_live: bool = False
+    # /connect ve /privacy sayfalarında görünen işletmeci ve iletişim (sunucuda .env ile)
+    public_operator: str = "Produck"
+    public_contact_email: str = ""
 
     @property
     def apify_token_list(self) -> list[str]:

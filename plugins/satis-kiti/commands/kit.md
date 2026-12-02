@@ -6,7 +6,7 @@ argument-hint: <ürün linki>
 Şu ürün için Satış Kiti hazırla: $ARGUMENTS
 
 1. `create_sales_kit` aracını `url` = yukarıdaki link ile çağır.
-2. Sonuç `next_step` içeriyorsa birkaç saniye sonra `get_sales_kit` ile tekrar dene (en çok 5 kez).
+2. Sonuç `pending` içeriyorsa birkaç saniye sonra `get_sales_kit` ile tekrar dene (en çok 5 kez).
 3. `demo_notice` varsa kullanıcıya bunun örnek kit olduğunu ve kendi ürünü için `PRODUCT_API_KEY` gerektiğini ilk satırda söyle.
 4. Kısa ve Türkçe raporla:
    - **Fiyat konumu:** bu ürünün fiyatı, pazardaki en düşük/en yüksek, fiyat önerisi

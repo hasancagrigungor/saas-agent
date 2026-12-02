@@ -1,0 +1,68 @@
+{% extends "legal/_base.html" %}
+{% block title %}Connect Produck to Claude and ChatGPT{% endblock %}
+{% block body %}
+<h1>Connect Produck to Claude and ChatGPT</h1>
+<p class="muted">Satış Kiti MCP connector · Server URL <code>{{ base }}/mcp</code></p>
+
+<p class="tr"><b>Türkçe:</b> Produck, pazaryeri ürün linkinden satıcılar için bir satış kiti çıkarır: rakip fiyatları ve fiyat konumu, yorumlardan müşteri övgü ve şikâyetleri, satın alma öncesi sorular ve satışa hazır başlık/açıklama. Claude veya ChatGPT'ye bağlayıp sohbetten bir ürün linki vermeniz yeterli.</p>
+
+<h2>What it does</h2>
+<p>Give the assistant a product page link from a Turkish marketplace (Hepsiburada, Trendyol, Amazon TR, n11 and others). Produck reads the page and public sources about the product and returns a <b>sales kit</b> in Turkish:</p>
+<ul>
+  <li>Sellers and prices for the same product, and where this listing's price sits</li>
+  <li>Comparable competitor products with their advantages and disadvantages</li>
+  <li>Customer praise and complaints summarized from reviews, with short quotes</li>
+  <li>Questions buyers ask before purchasing, with answers found in the sources</li>
+  <li>Listing copy: a suggested title and description</li>
+</ul>
+<p>Each kit also has a shareable page (<code>{{ base }}/kit/&lt;id&gt;</code>) and a PDF.</p>
+
+<h2>Connect</h2>
+<h3>Claude (claude.ai, Desktop, mobile)</h3>
+<ol>
+  <li>Open <b>Settings → Connectors</b> and choose <b>Add custom connector</b> (or add Produck from the connector directory once it is listed).</li>
+  <li>Name: <code>Produck</code>, URL: <code>{{ base }}/mcp</code>. No sign-in is needed.</li>
+  <li>In a chat, enable the connector and paste a product link, for example: <i>"Bu ürün için satış kiti çıkar: https://www.hepsiburada.com/…"</i></li>
+</ol>
+<h3>Claude Code</h3>
+<pre><code>claude mcp add --transport http produck {{ base }}/mcp</code></pre>
+<h3>ChatGPT</h3>
+<ol>
+  <li>Open <b>Settings → Apps &amp; Connectors → Advanced settings</b> and turn on <b>Developer mode</b>.</li>
+  <li>Choose <b>Create</b>, name it <code>Produck</code>, set the MCP server URL to <code>{{ base }}/mcp</code>, authentication <b>No authentication</b>.</li>
+  <li>In a new chat, select Produck from the tools menu and paste a product link.</li>
+</ol>
+
+<h2>Tools</h2>
+<table>
+  <tr><th>Tool</th><th>Type</th><th>What it does</th></tr>
+  <tr><td><code>create_sales_kit(url, wait_seconds)</code></td><td>write</td><td>Starts a kit for a product URL and waits up to 80 seconds. If the kit is not ready, returns its id with status <code>running</code>.</td></tr>
+  <tr><td><code>get_sales_kit(kit_id)</code></td><td>read-only</td><td>Returns the status and summary of a kit.</td></tr>
+  <tr><td><code>sample_sales_kit()</code></td><td>read-only</td><td>Returns a stored example kit so you can see the format.</td></tr>
+  <tr><td><code>list_sales_kits(limit)</code></td><td>read-only</td><td>Lists kits created with your API key (empty without one).</td></tr>
+</table>
+<p>A kit usually takes 1–3 minutes. When <code>create_sales_kit</code> returns <code>running</code>, ask the assistant to check again; it calls <code>get_sales_kit</code> with the same id.</p>
+
+<h2>Limits</h2>
+<ul>
+  <li>Without an API key the connector is free to use within an hourly limit shared per network address. When the limit is reached the tool returns a clear message; try again later.</li>
+  <li>Only public product pages are supported. Internal network addresses are rejected.</li>
+  <li>The connector returns text only. It does not generate images, video or audio.</li>
+</ul>
+
+<h2>REST API and Python package</h2>
+<p>The same features are available as a REST API (<a href="/docs">OpenAPI docs</a>). With an API key (<code>Authorization: Bearer sk_live_…</code>) you get your own limit and a list of your kits.</p>
+<pre><code>curl -s -X POST {{ base }}/v1/kits -H "Content-Type: application/json" \
+     -d '{"url": "https://www.trendyol.com/…", "media": false}'
+curl -s {{ base }}/v1/kits/&lt;id&gt;</code></pre>
+
+<h2>Examples</h2>
+<ul>
+  <li>"Bu termosun rakip fiyatlarını ve müşteri şikâyetlerini çıkar: https://www.hepsiburada.com/…"</li>
+  <li>"Bu ürün için Trendyol'a uygun başlık ve açıklama yaz, şikâyetleri karşılayan cümleler olsun: https://www.trendyol.com/…"</li>
+  <li>"Bana örnek bir satış kiti göster."</li>
+</ul>
+
+<h2>Support</h2>
+<p>Questions or problems: <a href="mailto:{{ contact }}">{{ contact }}</a>. See also the <a href="/privacy">privacy policy</a>.</p>
+{% endblock %}

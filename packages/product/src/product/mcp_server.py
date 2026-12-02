@@ -28,13 +28,13 @@ except ImportError as e:  # pragma: no cover
 ClientFactory = Callable[[Context | None], AbstractAsyncContextManager[tuple[AsyncProduct, str]]]
 
 INSTRUCTIONS = """\
-Satış Kiti: pazaryerinde satış yapan KOBİ'ler için ürün linkinden (Hepsiburada, Trendyol, Amazon TR, n11 …)
-rakip fiyatları, müşteri şikâyet/övgüleri, satın alma öncesi soruları ve satışa hazır listing metnini çıkarır.
+Satış Kiti (Produck) turns a marketplace product link (Hepsiburada, Trendyol, Amazon TR, n11 …) into a
+sales kit for small sellers: competitor prices and price position, customer praise and complaints from
+reviews, pre-purchase questions and ready-to-use listing copy (title and description). Output is in Turkish.
 
-- Kullanıcı bir ürün linki verdiğinde create_sales_kit çağır. Metin kiti 1-3 dakika sürer.
-- Hâlâ hazır değilse dönen id ile birkaç saniye sonra get_sales_kit çağır.
-- Demo modunda (API anahtarı yok) gerçek ürün işlenmez, örnek bir kit döner; bunu kullanıcıya açıkça söyle.
-- Sonucu özetlerken fiyat konumu, en önemli 3 şikâyet ve listing başlığını öne çıkar, kit_url linkini ver.
+A text kit takes about 1-3 minutes. create_sales_kit returns the kit id and, if it is not ready within the
+wait time, status "running"; get_sales_kit returns the same kit once it is ready. Results with
+mode "demo" are a stored sample kit, not an analysis of the given link.
 """
 
 # Cloudflare gibi vekiller isteği ~100 sn'de keser; kalanı get_sales_kit ile sorulur
@@ -67,31 +67,30 @@ def build_server(client_for: ClientFactory, name: str = "satis-kiti") -> MCPServ
 
     def _with_hint(s: dict) -> str:
         if s.get("status") not in ("done", "failed", "text_ready"):
-            s["next_step"] = f"Kit hâlâ hazırlanıyor. Birkaç saniye sonra get_sales_kit(kit_id='{s['id']}') çağır."
-        elif s.get("status") == "text_ready":
-            s["note"] = "Metin kiti hazır; görsel/video arka planda üretiliyor (kit_url'de görünecek)."
+            s["pending"] = f"Kit is still being prepared; get_sales_kit(kit_id='{s['id']}') returns it when ready."
         if s.get("mode") == "demo":
-            s["demo_notice"] = ("DEMO MODU: bu, örnek bir kittir; kullanıcının linki işlenmedi. "
-                                "Kendi ürünü için API anahtarı gerekir.")
+            s["demo_notice"] = "Sample kit: the given link was not analyzed. Analyzing your own products needs an API key."
+        s.pop("media", None)  # bağlayıcı yapay zekâ görseli/videosu üretmez
         return _dump(s)
 
-    @mcp.tool(title="Satış kiti oluştur",
+    @mcp.tool(title="Create sales kit",
               annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True))
     async def create_sales_kit(ctx: Context, url: str, wait_seconds: int = 75) -> str:
-        """Ürün linkinden Satış Kiti üretir: pazar fiyatları, rakipler, müşteri sesi analizi, listing metni,
-        görsel ve video. wait_seconds kadar (en çok 80) metin kitinin hazır olmasını bekler."""
+        """Analyze a marketplace product page URL and build a text sales kit: seller prices and price position,
+        competitor products, customer praise/complaints from reviews, pre-purchase questions and listing copy.
+        Waits up to wait_seconds (max 80) for the result; otherwise returns the kit id with status "running"."""
         async with client_for(ctx) as (client, base):
             try:
-                started = await client.create_kit(url)
+                started = await client.create_kit(url, media=False)
                 job = await _wait(client, started["id"], max(0, min(wait_seconds, MAX_WAIT)), ctx)
             except ProductError as e:
                 return _dump({"error": e.message, "status": e.status})
             job.setdefault("mode", started.get("mode"))
             return _with_hint(summarize(job, base))
 
-    @mcp.tool(title="Satış kitini getir", annotations=RO)
+    @mcp.tool(title="Get sales kit", annotations=RO)
     async def get_sales_kit(ctx: Context, kit_id: str) -> str:
-        """Daha önce başlatılmış bir Satış Kitinin durumunu ve (hazırsa) özetini döndürür."""
+        """Return the status and, when ready, the summary of a sales kit by its id (from create_sales_kit)."""
         async with client_for(ctx) as (client, base):
             try:
                 job = await client.get_kit(kit_id)
@@ -99,15 +98,15 @@ def build_server(client_for: ClientFactory, name: str = "satis-kiti") -> MCPServ
                 return _dump({"error": e.message, "status": e.status})
             return _with_hint(summarize(job, base))
 
-    @mcp.tool(title="Örnek satış kiti", annotations=RO)
+    @mcp.tool(title="Sample sales kit", annotations=RO)
     async def sample_sales_kit(ctx: Context) -> str:
-        """Anahtar gerektirmeyen örnek Satış Kiti (Stanley termos). Ürünün neler ürettiğini göstermek için."""
+        """Return a stored example sales kit (a Stanley thermos on Hepsiburada) that shows what a kit contains."""
         async with client_for(ctx) as (client, base):
             return _with_hint(summarize(await client.sample(), base))
 
-    @mcp.tool(title="Satış kitlerimi listele", annotations=RO)
+    @mcp.tool(title="List my sales kits", annotations=RO)
     async def list_sales_kits(ctx: Context, limit: int = 10) -> str:
-        """API anahtarınızla oluşturduğunuz son kitleri listeler (demo modunda boş döner)."""
+        """List recent sales kits created with your API key (empty without an API key)."""
         async with client_for(ctx) as (client, base):
             try:
                 kits = await client.list_kits(limit)
@@ -117,7 +116,7 @@ def build_server(client_for: ClientFactory, name: str = "satis-kiti") -> MCPServ
                 k["kit_url"] = f"{base}/kit/{k['id']}"
             return _dump(kits)
 
-    @mcp.prompt(title="Ürün linkinden satış kiti")
+    @mcp.prompt(title="Sales kit from a product link")
     def sales_kit(url: str) -> str:
         """Bir ürün linki için Satış Kiti çıkarıp yorumlar."""
         return (f"{url} için create_sales_kit aracıyla Satış Kiti oluştur. Sonra: 1) fiyat konumunu ve "

@@ -155,3 +155,56 @@
     <button class="btn primary" onclick="infBuild(this)">Influencer'ları bul ve kampanya öner</button></div>
 {% else %}<div class="empty muted">Kit hazır olunca açılır…</div>{% endif %}
 </section>
+<section class="pane" data-pane="arama">
+{% set rk = k.ranking if k else None %}
+{% if k and k.ok and rk %}
+  {% set cmp = rk.comparison or {} %}
+  <div class="kpis">
+    {% for srch in rk.searches[:4] %}
+    <div class="kpi"><div class="kl">{{ srch.platform }} · {{ "genel" if srch.kind == "genel" else "marka" }} araması</div>
+      <div class="kv">{% if srch.our_rank %}#{{ srch.our_rank }}{% elif srch.error %}—{% else %}ilk {{ srch.shown }}'da yok{% endif %}</div>
+      <div class="ks">“{{ srch.query }}”{% if srch.total_results %} · {{ "{:,}".format(srch.total_results).replace(",", ".") }} sonuç{% endif %}</div></div>
+    {% endfor %}
+  </div>
+  {% if cmp.reference_position %}<div class="card"><h2>🧭 Rakiplere göre konum <span class="muted small" style="font-weight:400">dil modeli · web kaynakları</span></h2><p style="margin:0">{{ cmp.reference_position }}</p>
+    {% if cmp.buyer_doubts %}<h3 style="margin-top:12px">Alıcıların tereddütleri</h3><ul class="bul">{% for x in cmp.buyer_doubts %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+  {% if cmp.comparison %}
+  <div class="card"><h2>⚖ Ürün karşılaştırması</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Ürün</th><th>Güçlü yönler</th><th>Zayıf yönler</th><th>Fiyat</th><th>Kimin için</th></tr></thead>
+      <tbody>{% for c in cmp.comparison %}<tr class="{{ 'origin' if loop.first }}"><td><b>{{ c.product }}</b>{% if loop.first %} <span class="pill accent">bu ürün</span>{% endif %}</td>
+        <td class="small" style="color:var(--good)">{% for x in c.strengths or [] %}+ {{ x }}<br>{% endfor %}</td>
+        <td class="small" style="color:var(--bad)">{% for x in c.weaknesses or [] %}− {{ x }}<br>{% endfor %}</td>
+        <td class="small">{{ c.price_hint }}</td><td class="small">{{ c.best_for }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if cmp.sources %}<div class="src" style="margin-top:8px">{% for u in cmp.sources %}<a href="{{ u }}" target="_blank" rel="noopener">↗ {{ u|host }}</a>{% endfor %}</div>{% endif %}
+  </div>
+  {% endif %}
+  {% for srch in rk.searches %}
+  <div class="card">
+    <h2>🔎 {{ srch.platform }} · “{{ srch.query }}”
+      <span class="muted small" style="font-weight:400">{% if srch.total_results %}{{ "{:,}".format(srch.total_results).replace(",", ".") }} sonuç · {% endif %}ilk {{ srch.shown or 0 }} ürün incelendi{% if srch.via %} · {{ srch.via }}{% endif %}</span></h2>
+    {% if srch.error %}<p class="small" style="color:var(--warn)">{{ srch.error }}</p>{% else %}
+    <div class="grid g3" style="margin-bottom:10px">
+      <div><div class="muted small">Bu ürünün sırası</div><div class="stat">{% if srch.our_rank %}#{{ srch.our_rank }}{% if srch.our_match == "unsure" %}<span class="pill warn">eşleşme belirsiz</span>{% endif %}{% else %}ilk {{ srch.shown }}'da yok{% endif %}</div></div>
+      <div><div class="muted small">Fiyat aralığı (ilk sayfa)</div><div class="stat">{% if srch.price %}{{ srch.price.min|tl }} – {{ srch.price.max|tl }}{% else %}—{% endif %}</div>{% if srch.price %}<div class="small muted">medyan {{ srch.price.median|tl }}</div>{% endif %}</div>
+      <div><div class="muted small">Resmi / yetkili satıcı · sponsorlu</div><div class="stat">{{ srch.official_sellers|length }} · {{ srch.sponsored }}</div></div>
+    </div>
+    <p class="small" style="margin:0 0 8px"><b>Markalar:</b> {% for b in srch.brands[:12] %}<span class="pill {{ 'accent' if b.ours }}">{{ b.brand }} · {{ b.count }}</span> {% endfor %}</p>
+    {% if srch.official_sellers %}<p class="small" style="margin:0 0 8px"><b>Resmi/yetkili satıcılar:</b> {% for o in srch.official_sellers %}#{{ o.rank }} {{ o.brand or "" }}{% if o.seller %} ({{ o.seller }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    <details><summary class="small" style="cursor:pointer">İlk {{ srch.shown }} ürünün listesi</summary>
+      <div class="table-scroll"><table><thead><tr><th class="num">#</th><th>Ürün</th><th>Marka</th><th>Satıcı</th><th class="num">Fiyat</th><th class="num">Puan</th><th class="num">Yorum</th></tr></thead><tbody>
+      {% for it in srch.items %}<tr class="{{ 'origin' if it.is_reference == 'yes' }}"><td class="num">{{ it.rank }}</td><td class="small">{{ it.title|truncate(70) }}{% if it.sponsored %} <span class="pill">reklam</span>{% endif %}{% if it.official_seller == "yes" %} <span class="pill good">resmi</span>{% endif %}</td>
+        <td class="small">{{ it.brand or "—" }}</td><td class="small">{{ it.seller or "—" }}</td><td class="num">{{ it.price|tl }}</td><td class="num">{{ it.rating or "—" }}</td><td class="num">{{ (it.review_count|int) if it.review_count else "—" }}</td></tr>{% endfor %}
+      </tbody></table></div></details>
+    <p class="small" style="margin:8px 0 0"><a href="{{ srch.url }}" target="_blank" rel="noopener">↗ Arama sayfasını aç</a></p>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if rk.errors %}<p class="small" style="color:var(--warn)">Not: {% for key, v in rk.errors.items() %}{{ key }}: {{ v }}{% endfor %}</p>{% endif %}
+  <button class="btn sm" onclick="rankBuild(this)">↻ Yeniden tara</button>
+{% elif k and k.ok %}
+  <div class="empty"><p class="muted">Ürünün pazaryeri aramasında kaçıncı sırada olduğunu, kaç sonuç olduğunu, rakip markaları ve resmi satıcıları canlı tarayalım; dil modeli de ürünü rakipleriyle karşılaştırsın.</p>
+    <button class="btn primary" onclick="rankBuild(this)">Aramaları tara ve karşılaştır</button></div>
+{% else %}<div class="empty muted">Kit hazır olunca açılır…</div>{% endif %}
+</section>

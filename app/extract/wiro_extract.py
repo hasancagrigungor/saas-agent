@@ -92,7 +92,7 @@ Her sayfa için SADECE metinde açıkça yazan bilgiyi çıkar; tahmin etme, bil
 - old_price: üstü çizili eski fiyat varsa.
 - in_stock: "tükendi", "stokta yok", "gelince haber ver" -> false; sepete ekle aktifse -> true.
 - same_product: sayfadaki ürün, referans ürünle aynı model VE aynı varyant mı?
-- reviews: en fazla 15 müşteri yorumu, metni kısaltmadan. Yorum yapan kişinin adını, kullanıcı adını,
+- reviews: en fazla 25 müşteri yorumu, metni kısaltmadan; olumlu ve olumsuz yorumları dengeli seç. Yorum yapan kişinin adını, kullanıcı adını,
   profilini ASLA yazma (KVKK). Satıcı cevaplarını yorum sayma.
 - questions: ürün soru-cevap bölümündeki en fazla 10 soru ve satıcı cevabı (kişi adı yazma).
 - listings: SADECE arama/karşılaştırma sayfalarında (ör. Akakçe arama): en fazla 8 ürün kartı;

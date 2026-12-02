@@ -21,6 +21,7 @@ from . import keystore, pipeline
 from .chat import ChatStore
 from .design import cutout as design_cutout_fn
 from .influencers import build as influencer_build
+from .search_rank import build as ranking_build_fn
 from .influencers import get_people as influencer_people
 from .influencers import put_people as influencer_put
 from .influencers import split_for_storage as influencer_split
@@ -280,6 +281,24 @@ async def influencers_build(job_id: str, request: Request):
     until = influencer_put(job.id, people)  # kişi verisi: sadece bellekte, 1 saat
     request.app.state.jobs._save(job)
     return {**stored, "people": people, "people_expires_at": until}
+
+
+@app.post("/api/kits/{job_id}/ranking")
+async def ranking_build(job_id: str, request: Request):
+    """Arama & Rekabet: pazaryeri aramasında sıra, toplam sonuç, rakip markalar, resmi satıcılar
+    ve dil modeli karşılaştırması. Sonuç kitte saklanır (kişisel veri yok)."""
+    job = _ready_kit(request, job_id)
+    ip = request.client.host if request.client else "?"
+    q, now = _chat_hits[ip], time.time()
+    while q and now - q[0] > 3600:
+        q.popleft()
+    if len(q) >= 60:
+        raise HTTPException(429, "Saatlik limit doldu.")
+    q.append(now)
+    svc: Services = request.app.state.services
+    job.result["ranking"] = await ranking_build_fn(svc, job.result, svc.settings.wiro_model)
+    request.app.state.jobs._save(job)
+    return job.result["ranking"]
 
 
 @app.get("/api/commissions")

@@ -63,6 +63,7 @@
       <button data-tab="rakipler">Rakipler</button>
       <button data-tab="musteri">Müşteri sesi</button>
       <button data-tab="metin">Satış metni</button>
+      <button data-tab="arama">Arama & Rekabet</button>
       <button data-tab="platform">Platform & Ciro</button>
       <button data-tab="influencer">Influencer & Kampanya</button>
       <button data-tab="medya">Görsel & video</button>
@@ -335,6 +336,11 @@ async function pcRefresh(btn) {
   btn.disabled = true; const t = btn.textContent; btn.textContent = "Wiro komisyonları arıyor…";
   try { const r = await fetch(`/api/kits/${JOB}/platform`, {method: "POST"}); if (!r.ok) throw new Error((await r.json()).detail || r.status);
     await refreshPanes(); } catch (e) { btn.textContent = "⚠ " + e.message; btn.disabled = false; return; }
+}
+async function rankBuild(btn) {
+  btn.disabled = true; btn.textContent = "Pazaryeri aramaları taranıyor… (1-2 dk)";
+  try { const r = await fetch(`/api/kits/${JOB}/ranking`, {method: "POST"}); if (!r.ok) throw new Error((await r.json()).detail || r.status);
+    await refreshPanes(); } catch (e) { btn.textContent = "⚠ " + e.message; btn.disabled = false; }
 }
 async function infBuild(btn) {
   btn.disabled = true; btn.textContent = "Wiro ve Instagram taranıyor… (1-2 dk)";

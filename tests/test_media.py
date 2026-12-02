@@ -114,6 +114,8 @@ async def test_job_lifecycle_and_persistence(tmp_path):
     j2 = store2.get(job.id)
     assert j2.status == "done" and j2.result["media"]["video"]["url"] == "v"
     assert store2.recent()[0]["id"] == job.id
+    u = store2.usage()
+    assert u["total"] == 1 and u["done"] == 1 and u["kits"][0]["seconds"] is not None and u["kits"][0]["seconds"] < 5
 
 
 async def test_job_failure_and_interrupted(tmp_path):

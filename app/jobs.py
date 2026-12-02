@@ -111,8 +111,8 @@ class JobStore:
         """Hesabım > Kullanım: kit sayıları, ortalama süre, Wiro maliyeti, son kitler."""
         with self._con() as con:
             rows = con.execute(
-                """SELECT id, url, status, created_at, updated_at, json_extract(result, '$.product.name'),
-                          json_extract(result, '$.wiro_spent_usd')
+                """SELECT id, url, status, created_at, json_extract(result, '$.finished_at'),
+                          json_extract(result, '$.product.name'), json_extract(result, '$.wiro_spent_usd')
                    FROM kits WHERE id != 'demo' ORDER BY created_at DESC""").fetchall()
         month_start = time.mktime(time.localtime()[:2] + (1, 0, 0, 0, 0, 0, -1))
         kits = []
@@ -152,6 +152,8 @@ class JobStore:
         async def run():
             try:
                 result = await runner(svc, url, emit=emit, on_text_ready=on_text_ready)
+                if isinstance(result, dict):
+                    result["finished_at"] = time.time()  # süre: sonradan yapılan tasarım kayıtlarından etkilenmesin
                 job.result = result
                 if not result.get("ok"):
                     job.status, job.error = "failed", "Ürün sayfası çekilemedi."

@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     wiro_auth_mode: str = "auto"  # auto: secret varsa signature, yoksa key
     wiro_model: str = "google/gemini-3-8-flash"  # çıkarım, analiz, metin
     wiro_search_model: str = "google/gemini-3-8-flash"  # webSearch destekli
+    wiro_analysis_model: str = "google/gemini-3-8-flash"  # içgörü ve satış metni
     wiro_max_concurrency: int = 1  # Wiro: her $10 bakiye için 1 eşzamanlı görev
     fal_key: str = ""
     gemini_api_key: str = ""

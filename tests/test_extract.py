@@ -171,9 +171,11 @@ def test_discover_endpoint_end_to_end():
     assert [m["site"] for m in d["market"]] == ["www.trendyol.com", "www.n11.com"]
     assert d["rejected_offers"][0]["url"].endswith("stanley-yanlis")
     assert d["price_position"] == {"low": 2499.9, "high": 2650.0, "this": 2499.9, "sites": 2, "pct": 0}
-    assert d["reviews"][0] == {"text": "Kapak zor açılıyor", "rating": 3, "date": None, "source_url": origin + "/yorumlar"}
+    assert d["reviews"][0] == {"text": "Kapak zor açılıyor", "rating": 3, "date": None,
+                              "source_url": origin + "/yorumlar", "source_role": "reviews"}
     assert d["questions"][0]["source_url"] == origin
     assert d["voice_sources"][0]["site"] == "sikayetvar.com"
     assert d["wiro_spent_usd"] == 0.02
     roles = [f["role"] for f in d["fetch_log"]]
-    assert roles.count("reviews") == 2 and roles.count("offer") == 2  # saticiya-sor 404 oldu ama loglandı
+    # saticiya-sor ve şikayetvar sahte fetcher'da 404 oldu ama loglandı
+    assert roles.count("reviews") == 2 and roles.count("offer") == 2 and roles.count("voice") == 1

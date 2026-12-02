@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import ipaddress
 import logging
 import time
@@ -11,13 +10,11 @@ from urllib.parse import urlparse
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .config import get_settings
-from .extract.review_urls import review_urls
+from . import pipeline
 from .extract.structured import extract_product, simplify_text
-from .extract.wiro_extract import PageInput, extract_pages
-from .fetch.chain import any_content
 from .services import Services
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -101,111 +98,32 @@ async def api_fetch(body: FetchIn, request: Request):
 class DiscoverIn(BaseModel):
     url: str
     fetch_offers: bool = True
-    max_offers: int = 5
+    max_offers: int = Field(5, ge=0, le=8)
+
+
+def _ready(svc: Services) -> None:
+    if not svc.search.enabled:
+        raise HTTPException(503, "WIRO_API_KEY (ya da yedek GEMINI_API_KEY) tanımlı değil.")
 
 
 @app.post("/api/discover")
 async def api_discover(body: DiscoverIn, request: Request):
-    """Ürün linki -> Wiro web arama ile diğer satıcılar + müşteri sesi kaynakları
-    -> satıcı ve yorum sayfaları fetch zinciriyle (Scrape.do önce) canlı çekilir
-    -> tek Wiro çağrısıyla fiyat/stok/yorum/soru çıkarımı -> pazar kartı."""
+    """Pazar kartı + ham müşteri sesi (analiz yok)."""
     rate_limit(request)
     url = _check_url(body.url)
     svc: Services = request.app.state.services
-    if not svc.search.enabled:
-        raise HTTPException(503, "WIRO_API_KEY (ya da yedek GEMINI_API_KEY) tanımlı değil.")
+    _ready(svc)
+    return await pipeline.discover(svc, url, fetch_offers=body.fetch_offers, max_offers=body.max_offers)
 
-    origin = await svc.fetch_chain.fetch(url)
-    if not origin.ok:
-        return {"ok": False, "stage": "origin", "origin": origin.summary()}
-    product = origin.result.meta.get("product") or extract_product(origin.result.html)
 
-    # Wiro eşzamanlılık limiti yüzünden sırayla (paralel çağrı 96 hatası verir)
-    try:
-        offers = await svc.search.find_offers(product, exclude_url=url, limit=body.max_offers)
-    except Exception as e:
-        offers = e
-    try:
-        voice = await svc.search.find_voice_sources(product)
-    except Exception as e:
-        voice = e
-    errors = {}
-    if isinstance(offers, Exception):
-        errors["offers"], offers = str(offers), []
-    if isinstance(voice, Exception):
-        errors["voice"], voice = str(voice), []
-
-    # 1) Diğer satıcı sayfaları + ürünün yorum sayfaları canlı çekilir (Scrape.do önce)
-    sem = asyncio.Semaphore(4)
-
-    async def grab(target: str, role: str, meta: dict | None = None):
-        async with sem:
-            res = await svc.fetch_chain.fetch(target, validator=any_content if role == "reviews" else None)
-        return target, role, meta or {}, res
-
-    jobs = [grab(u, "reviews") for u in review_urls(url)]
-    if body.fetch_offers:
-        jobs += [grab(o["url"], "offer", o) for o in offers[: body.max_offers]]
-    fetched = await asyncio.gather(*jobs)
-
-    pages = [PageInput(url, origin.result.html, origin.result.via, "origin")]
-    page_meta = [{}]
-    fetch_log = [{"url": url, "role": "origin", "attempts": origin.summary()["attempts"]}]
-    for target, role, meta, res in fetched:
-        fetch_log.append({"url": target, "role": role, "attempts": res.summary()["attempts"]})
-        if res.ok:
-            pages.append(PageInput(target, res.result.html, res.result.via, role))
-            page_meta.append(meta)
-
-    # 2) Tek Wiro çağrısında tüm sayfalardan fiyat/stok/yorum/soru çıkarımı
-    data, extract_err = await extract_pages(svc.wiro, pages, product, model=svc.settings.wiro_model)
-    if extract_err:
-        errors["extract"] = extract_err
-
-    # 3) Pazar kartı: ürün sayfaları (aynı ürün olmayanlar ayrı listelenir)
-    market, rejected, reviews, questions = [], [], [], []
-    for d, meta in zip(data, page_meta):
-        for r in d.reviews:
-            reviews.append({**r, "source_url": d.url})
-        for q in d.questions:
-            questions.append({**q, "source_url": d.url})
-        if d.role == "reviews":
-            continue
-        row = {
-            "site": urlparse(d.url).hostname, "url": d.url, "origin": d.role == "origin", "via": d.via,
-            "name": d.product_name, "price": d.price, "old_price": d.old_price, "currency": d.currency,
-            "in_stock": d.in_stock, "seller": d.seller, "shipping": d.shipping, "rating": d.rating,
-            "review_count": d.review_count, "price_source": d.price_source, "price_conflict": d.price_conflict,
-            "extracted_by": d.extracted_by, "match": meta.get("match"), "found_by": meta.get("found_by"),
-            "same_product": d.same_product,
-        }
-        if d.role != "origin" and (not d.is_product_page or d.same_product == "no"):
-            rejected.append(row)
-        else:
-            market.append(row)
-
-    origin_row = market[0] if market and market[0]["origin"] else None
-    this_price = origin_row["price"] if origin_row else product.get("price")
-    prices = [m["price"] for m in market if m.get("price")]
-    position = None
-    if prices and this_price:
-        lo, hi = min(prices), max(prices)
-        position = {"low": lo, "high": hi, "this": this_price, "sites": len(prices),
-                    "pct": round((this_price - lo) / (hi - lo) * 100) if hi > lo else 50}
-
-    return {
-        "ok": True,
-        "product": product,
-        "market": market,
-        "rejected_offers": rejected,
-        "price_position": position,
-        "reviews": reviews,
-        "questions": questions,
-        "voice_sources": voice,
-        "errors": errors,
-        "fetch_log": fetch_log,
-        "wiro_spent_usd": round(svc.wiro.total_cost, 4),
-    }
+@app.post("/api/kit")
+async def api_kit(body: DiscoverIn, request: Request):
+    """Satış Kiti metin içeriği: pazar kartı + müşteri sesi analizi + ürün sayfası metni + medya prompt'ları."""
+    rate_limit(request)
+    url = _check_url(body.url)
+    svc: Services = request.app.state.services
+    _ready(svc)
+    return await pipeline.build_kit(svc, url, fetch_offers=body.fetch_offers, max_offers=body.max_offers)
 
 
 @app.get("/admin/health")

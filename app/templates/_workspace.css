@@ -9,7 +9,7 @@
 .gutter::after { content: ""; position: absolute; inset: 0 2px; background: var(--line); transition: background .12s; }
 .gutter:hover::after, .ws.dragging .gutter::after, .gutter:focus-visible::after { background: var(--accent); inset: 0 1px; }
 .gutter:focus-visible { outline: none; }
-.side { background: var(--side); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.side { background: var(--bg); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .side-top { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px; }
 .side-logo img { height: 28px; display: block; }
 .side-toggle { display: none; border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 6px 10px; font-size: 16px; cursor: pointer; color: var(--text); }
@@ -31,14 +31,14 @@
 .side-foot { padding: 6px 8px; border-top: 1px solid var(--line); font-size: 11.5px; }
 
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .bar-title { min-width: 0; }
 .bar .ttl { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-actions { display: flex; gap: 8px; align-items: center; flex: none; }
 .bar-actions .btn { padding: 8px 12px; font-size: 13px; }
 .btn[aria-disabled="true"] { pointer-events: none; opacity: .45; }
 .status-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); white-space: nowrap; }
-.tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--surface); overflow-x: auto; scrollbar-width: none; }
+.tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--bg); overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button { border: 0; background: none; padding: 11px 12px; font-size: 13.5px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; font-weight: 500; }
 .tabs button:hover { color: var(--text); }
@@ -89,3 +89,43 @@
   .msg { max-width: 92%; }
   .status-pill { display: none; }
 }
+
+/* ---- Tasarım sekmesi: editör + Instagram maketi ---- */
+.design .dz { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+.dctl { display: flex; flex-direction: column; gap: 14px; }
+.dgrp { display: flex; flex-direction: column; gap: 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+.dlbl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: var(--muted); }
+.dgrp input:not([type]), .dgrp input[type="text"], .dgrp input#dhead, .dgrp input#dsub, .dgrp input#dbadge, .dgrp input#dbrand, .dgrp select {
+  padding: 7px 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font: inherit; font-size: 13px; color: var(--text); min-width: 0; width: 100%; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; }
+.rowc { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.rowc input[type="range"] { flex: 1; accent-color: var(--accent); }
+.tiny { font-size: 11.5px; margin: 0; }
+.btn.sm { padding: 7px 10px; font-size: 12.5px; justify-content: center; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: var(--bg); padding: 7px; font-size: 12.5px; cursor: pointer; color: var(--muted); }
+.seg button.on { background: var(--text); color: #fff; }
+.presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.presets button { border: 1px solid var(--line); background: var(--bg); border-radius: 5px; padding: 5px 2px; font-size: 10.5px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text); }
+.presets button i { width: 100%; height: 26px; border-radius: 3px; display: block; border: 1px solid rgba(0,0,0,.06); }
+.presets button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sw { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw button, .sw .custom { width: 26px; height: 26px; border-radius: 4px; border: 1px solid rgba(0,0,0,.1); cursor: pointer; padding: 0; }
+.sw .custom { display: inline-flex; align-items: center; justify-content: center; font-size: 14px; color: var(--muted); position: relative; overflow: hidden; background: var(--bg); }
+.sw .custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.dstage { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.ig { width: min(440px, 100%); background: #fff; border: 1px solid #dbdbdb; border-radius: 10px; overflow: hidden; box-shadow: 0 20px 50px -24px rgba(0,0,0,.25); font-family: -apple-system, system-ui, sans-serif; color: #111; }
+.ig-top { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.ig-ava { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(45deg, #f9ce34, #ee2a7b, #6228d7); color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: inset 0 0 0 2px #fff; flex: none; }
+.ig-user { border: 0; font-weight: 600; font-size: 14px; flex: 1; min-width: 0; background: transparent; color: #111; padding: 0; }
+.ig-more { color: #555; letter-spacing: 1px; }
+.ig canvas { width: 100%; height: auto; display: block; background: #f3f3f3; touch-action: none; cursor: grab; }
+.ig canvas.grab { cursor: grabbing; }
+.ig-acts { display: flex; gap: 14px; padding: 10px 12px 4px; font-size: 22px; }
+.ig-save { margin-left: auto; }
+.ig-likes { font-weight: 600; font-size: 13.5px; padding: 0 12px; }
+.ig-cap { font-size: 13.5px; line-height: 1.45; padding: 6px 12px 14px; max-height: 220px; overflow-y: auto; }
+.ig-cap .tags { color: #00376b; }
+.dactions { display: flex; gap: 8px; }
+.igcaptext { width: min(440px, 100%); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font: inherit; font-size: 13px; background: var(--surface); color: var(--text); }
+@media (max-width: 960px) { .design .dz { grid-template-columns: 1fr; } }

@@ -18,6 +18,8 @@ from pydantic import BaseModel, Field
 from .config import get_settings
 from . import keystore, pipeline
 from .chat import ChatStore
+from .design import cutout as design_cutout_fn
+from .design import social_post as social_post_fn
 from .chat import answer as chat_answer
 from .jobs import JobStore
 from .pdf import html_to_pdf
@@ -182,6 +184,67 @@ async def chat_send(job_id: str, body: ChatIn, request: Request):
     store.add(job_id, "user", body.message)
     store.add(job_id, "assistant", text)
     return {"answer": text}
+
+
+def _ready_kit(request: Request, job_id: str):
+    job = _job_or_404(request, job_id)
+    if not job.result or not job.result.get("ok"):
+        raise HTTPException(409, "Kit hazır olunca tasarım açılır.")
+    return job
+
+
+@app.post("/api/kits/{job_id}/cutout")
+async def design_cutout(job_id: str, request: Request):
+    """Ürün fotoğrafının arka planını fal ile kaldırır (şeffaf PNG). Sonuç kitte saklanır."""
+    job = _ready_kit(request, job_id)
+    media = job.result.setdefault("media", {}) or {}
+    if (media.get("cutout") or {}).get("url"):
+        return media["cutout"]
+    src = media.get("source_image")
+    if not src:
+        raise HTTPException(422, "Ürün fotoğrafı bulunamadı.")
+    svc: Services = request.app.state.services
+    url, err = await design_cutout_fn(svc.fal, src)
+    if err:
+        raise HTTPException(502, f"Arka plan kaldırılamadı ({err}).")
+    media["cutout"] = {"url": url}
+    job.result["media"] = media
+    request.app.state.jobs._save(job)
+    return media["cutout"]
+
+
+@app.get("/api/kits/{job_id}/source-image")
+async def design_source_image(job_id: str, request: Request):
+    """Kitteki ürün fotoğrafını aynı origin'den verir (tuval PNG dışa aktarımı için CORS).
+    Sadece kitte kayıtlı adresi çeker; kullanıcıdan URL almaz (SSRF yok)."""
+    job = _ready_kit(request, job_id)
+    src = ((job.result.get("media") or {}).get("source_image")) or ""
+    if not src.startswith("https://"):
+        raise HTTPException(404, "Fotoğraf yok.")
+    svc: Services = request.app.state.services
+    try:
+        r = await svc.http.get(src, timeout=20, headers={"User-Agent": "Mozilla/5.0"})
+    except Exception:
+        raise HTTPException(502, "Fotoğraf alınamadı.")
+    ctype = r.headers.get("content-type", "")
+    if r.status_code != 200 or not ctype.startswith("image/") or len(r.content) > 8_000_000:
+        raise HTTPException(502, "Fotoğraf alınamadı.")
+    return Response(r.content, media_type=ctype, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.post("/api/kits/{job_id}/social")
+async def design_social(job_id: str, request: Request, refresh: bool = False):
+    """Instagram gönderisi: görsel başlığı, etiket, açıklama ve hashtag'ler (Wiro, kit verisinden)."""
+    job = _ready_kit(request, job_id)
+    if job.result.get("social") and not refresh:
+        return job.result["social"]
+    svc: Services = request.app.state.services
+    data, err = await social_post_fn(svc.wiro, job.result, svc.settings.wiro_model)
+    if err:
+        raise HTTPException(502, f"Gönderi metni yazılamadı ({err}).")
+    job.result["social"] = data
+    request.app.state.jobs._save(job)
+    return data
 
 
 @app.get("/kit/{job_id}/sections", response_class=HTMLResponse)

@@ -60,6 +60,7 @@
       <button data-tab="musteri">Müşteri sesi</button>
       <button data-tab="metin">Satış metni</button>
       <button data-tab="medya">Görsel & video</button>
+      <button data-tab="tasarim">🎨 Tasarım</button>
       <button data-tab="kaynak">Kaynaklar</button>
       <button data-tab="sohbet" class="chat-tab">✦ Sohbet</button>
     </nav>
@@ -70,6 +71,52 @@
         <p id="err" class="small" style="color:var(--bad);margin:8px 0 0"></p>
       </div>
       <div id="panes">{% with k = job.result, media = (job.result.media if job.result else None) %}{% include "_panes.html" %}{% endwith %}</div>
+      <section class="pane design" data-pane="tasarim">
+        <div class="dz">
+          <div class="dctl">
+            <div class="dgrp"><div class="dlbl">Format</div>
+              <div class="seg"><button data-fmt="45" class="on">Dikey 4:5</button><button data-fmt="11">Kare 1:1</button></div></div>
+            <div class="dgrp"><div class="dlbl">Şablon</div>
+              <div class="presets">
+                <button data-preset="krem" class="on"><i style="background:#fbf3e7"></i>Krem</button>
+                <button data-preset="turuncu"><i style="background:linear-gradient(135deg,#ff9a5a,#e8571c)"></i>Turuncu</button>
+                <button data-preset="vitrin"><i style="background:linear-gradient(135deg,#2b2622,#12100e)"></i>Vitrin</button>
+                <button data-preset="pastel"><i style="background:linear-gradient(135deg,#e9f1ff,#fdeef5)"></i>Pastel</button>
+                <button data-preset="sahne"><i style="background:#8a8f99"></i>Sahne</button>
+              </div></div>
+            <div class="dgrp"><div class="dlbl">Arka plan</div>
+              <div class="sw" id="dsw"></div>
+              <button class="btn sm" id="dscene">fal sahne görselini kullan</button></div>
+            <div class="dgrp"><div class="dlbl">Ürün</div>
+              <button class="btn sm primary" id="dcut">Arka planı kaldır (fal)</button>
+              <label class="rowc">Boyut <input type="range" id="dscale" min="15" max="110" value="62"></label>
+              <label class="rowc"><input type="checkbox" id="dshadow" checked> Gölge</label>
+              <p class="tiny muted">Ürünü tuvalde sürükle, tekerlekle büyüt/küçült.</p></div>
+            <div class="dgrp"><div class="dlbl">Metin</div>
+              <input id="dhead" placeholder="Başlık" maxlength="60">
+              <input id="dsub" placeholder="Alt başlık" maxlength="90">
+              <div class="two"><input id="dbadge" placeholder="Etiket / fiyat" maxlength="24"><input id="dbrand" placeholder="Marka" maxlength="24"></div>
+              <div class="two"><label class="rowc">Renk <input type="color" id="dtcolor" value="#1f1b16"></label>
+                <select id="dpos"><option value="top">Metin üstte</option><option value="bottom">Metin altta</option></select></div>
+              <button class="btn sm" id="dsocial">✦ Wiro ile yaz</button></div>
+            <p id="dmsg" class="small" style="color:var(--bad);margin:0"></p>
+          </div>
+          <div class="dstage">
+            <div class="ig">
+              <div class="ig-top"><span class="ig-ava" id="igava">M</span><input class="ig-user" id="iguser" value="magazan" aria-label="Kullanıcı adı"><span class="ig-more">•••</span></div>
+              <canvas id="dcanvas" width="1080" height="1350"></canvas>
+              <div class="ig-acts"><span>♡</span><span>💬</span><span>➤</span><span class="ig-save">🔖</span></div>
+              <div class="ig-likes">1.284 beğenme</div>
+              <div class="ig-cap" id="igcap"><span class="muted">Gönderi metni yazılıyor…</span></div>
+            </div>
+            <div class="dactions">
+              <button class="btn primary" id="ddl">⬇ PNG indir</button>
+              <button class="btn" id="dcopy">Açıklamayı kopyala</button>
+            </div>
+            <textarea id="igcaptext" class="igcaptext" rows="6" aria-label="Gönderi açıklaması"></textarea>
+          </div>
+        </div>
+      </section>
       <section class="pane chat" data-pane="sohbet">
         <div class="chat-log" id="chatlog"></div>
         <div class="chips" id="chips">
@@ -135,6 +182,7 @@ function cp(btn) {
 function share(btn) { navigator.clipboard.writeText(location.origin + location.pathname); btn.textContent = "Kopyalandı"; setTimeout(() => btn.textContent = "🔗 Link", 1400); }
 {% if job %}
 const JOB = {{ job.id|tojson }};
+window.PRODUCK_JOB = JOB;
 // ---- sekmeler ----
 function showTab(t) {
   if (!document.querySelector(`[data-pane="${t}"]`)) t = "ozet";
@@ -143,6 +191,7 @@ function showTab(t) {
   $("#progress").classList.toggle("only-ozet", t !== "ozet");
   history.replaceState(null, "", "#" + t);
   if (t === "sohbet") { loadChat(); $("#chatq").focus(); }
+  if (t === "tasarim" && window.ProduckDesign) window.ProduckDesign.init();
 }
 $("#tabs").onclick = e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); };
 showTab((location.hash || "#ozet").slice(1));
@@ -234,5 +283,7 @@ $("#chatq").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.prevent
 $("#chips").onclick = e => { if (e.target.tagName === "BUTTON") send(e.target.textContent); };
 {% endif %}
 </script>
+{% if job %}<script src="/static/design.js?v=1"></script>
+<script>if ((location.hash || "").slice(1) === "tasarim") window.ProduckDesign.init();</script>{% endif %}
 </body>
 </html>

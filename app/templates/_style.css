@@ -1,11 +1,12 @@
 :root {
-  /* Produck: çok açık bej zemin, logodaki turuncu vurgu */
-  --bg: #fcf9f3; --side: #f6f0e4; --hover: #efe7d7; --surface: #fffdf9; --surface-2: #f5efe3; --text: #24211c; --muted: #7a7266;
-  --line: #ebe3d3; --accent: #e8571c; --accent-soft: #fdeee4; --good: #1f7a46; --good-soft: #e7f4ec;
-  --bad: #c0392b; --bad-soft: #fbe9e6; --warn: #9a5b00; --warn-soft: #fdf1dc; --link: #c2470f;
-  --radius: 12px; --shadow: 0 1px 2px rgba(60,40,10,.04), 0 4px 14px rgba(60,40,10,.05);
+  /* Produck: tek tonlu, çok açık bej (kenar çubuğu ve gövde aynı zemin), logodaki turuncu vurgu */
+  --bg: #fffdf9; --side: #fffdf9; --hover: #f8f3ea; --surface: #ffffff; --surface-2: #faf6ef; --text: #24211c; --muted: #7d766b;
+  --line: #f0eadf; --accent: #e8571c; --accent-soft: #fef1e9; --good: #1f7a46; --good-soft: #eaf6ee;
+  --bad: #c0392b; --bad-soft: #fcecea; --warn: #9a5b00; --warn-soft: #fdf3e1; --link: #c2470f;
+  --radius: 12px; --shadow: 0 1px 2px rgba(60,40,10,.03), 0 4px 14px rgba(60,40,10,.04);
   color-scheme: light;
 }
+.printonly { display: none; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color: var(--link); text-decoration: none; } a:hover { text-decoration: underline; }

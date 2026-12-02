@@ -77,20 +77,26 @@ def voice_pages(product: dict) -> list[dict]:
 def akakce_product_links(html: str, query: str, brand: str | None = None, limit: int = 2) -> list[str]:
     """Akakçe arama sayfasından aranan ürüne en çok benzeyen ürün sayfası linkleri.
 
-    Sayfanın üstündeki genel "popüler ürünler" linklerini elemek için marka ve sorgu
-    kelimelerinin link yolunda geçmesine bakar.
+    Sayfanın üstündeki genel "popüler ürünler" linkleri marka ve sorgu kelimeleriyle elenir.
+    Eşit benzerlikte, kartında daha çok satıcı ("+254 FİYAT", "254 satıcı") olan varyant önce gelir:
+    tek satıcılı bir varyant seçilirse pazar kartı tek satıra düşüyor.
     """
-    found = re.findall(r'href="(?:https://www\.akakce\.com)?(/[^"]*en-ucuz-[^"]*fiyati,\d+\.html)"', html)
-    links = list(dict.fromkeys(found))
     words = [w for w in slug(query).split("-") if len(w) > 1]
     b = slug(brand or "")
-    scored = []
-    for l in links:
+    scored: dict[str, tuple[int, int]] = {}
+    for m in re.finditer(r'href="(?:https://www\.akakce\.com)?(/[^"]*en-ucuz-[^"]*fiyati,\d+\.html)"', html):
+        l = m.group(1)
         path = l.lower()
         if b and b not in path:
             continue
         score = sum(1 for w in words if w in path)
-        if score >= 2:
-            scored.append((score, l))
-    scored.sort(key=lambda x: -x[0])
-    return ["https://www.akakce.com" + l for _, l in scored[:limit]]
+        if score < 2:
+            continue
+        window = html[m.end(): m.end() + 2500]
+        c = re.search(r"\+?\s*(\d{1,4})\s*(?:FİYAT|Fiyat|fiyat|satıcı|Satıcı)", window)
+        sellers = int(c.group(1)) if c else 0
+        prev = scored.get(l)
+        if not prev or (score, sellers) > prev:
+            scored[l] = (score, sellers)
+    ranked = sorted(scored.items(), key=lambda kv: (-kv[1][0], -kv[1][1]))
+    return ["https://www.akakce.com" + l for l, _ in ranked[:limit]]

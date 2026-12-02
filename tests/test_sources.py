@@ -185,3 +185,19 @@ def test_embedded_rating_counts_and_favorites():
     p = extract_product('<html>"averageRating":4.449101796407185,"commentCount":109,"ratingCount":167</html>')
     assert (p["rating"], p["review_count"], p["rating_count"]) == (4.45, 109.0, 167.0)
     assert sales_signals("Sevilen ürün! 3,2B kişi favoriledi!")["favorites"] == 3200
+
+
+def test_akakce_prefers_variant_with_more_sellers():
+    from app.search.sources import akakce_product_links
+    html = ('<a href="/termos/en-ucuz-stanley-classic-vakumlu-1-litre-standart-fiyati,1.html">x</a><span>1 satıcı</span>'
+            + " " * 50 +
+            '<a href="/termos/en-ucuz-stanley-classic-vakumlu-1-litre-yesil-fiyati,2.html">y</a><span>+254 FİYAT</span>')
+    links = akakce_product_links(html, "Stanley Classic Vakumlu 1 Litre", "Stanley")
+    assert links[0].endswith(",2.html")
+
+
+def test_dedupe_market_keeps_origin_first_then_price():
+    from app.pipeline import dedupe_market
+    m = dedupe_market([{"site": "a", "seller": "X", "price": 300}, {"site": "hb", "seller": "S", "price": 250, "origin": True},
+                       {"site": "a", "seller": "x ", "price": 300}, {"site": "b", "seller": "Y", "price": 200}])
+    assert [(r["site"], r["price"]) for r in m] == [("hb", 250), ("b", 200), ("a", 300)]

@@ -16,13 +16,14 @@ from __future__ import annotations
 import asyncio
 import time
 from typing import Awaitable, Callable
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urlparse
 
 from .analyze.sales_kit import analyze
 from .extract.review_urls import review_urls
 from .extract.structured import extract_product, simplify_text
 from .platform_calc import compute as platform_compute
-from .platform_calc import sales_signals
+from .platform_calc import platform_of, sales_signals
+from .search_rank import SEARCH_URL as MP_SEARCH_URL
 from .extract.wiro_extract import PageInput, extract_pages
 from .fetch.chain import any_content
 from .media.generate import generate_media
@@ -65,6 +66,18 @@ def flag_outliers(market: list[dict], fallback_price: float | None = None) -> li
         m["outlier"] = bool(ref and m.get("price") and not m.get("origin")
                             and not (0.5 * ref <= m["price"] <= 2 * ref))
     return market
+
+
+def dedupe_market(market: list[dict]) -> list[dict]:
+    """Aynı site + satıcı + fiyat bir kez; bu sayfa en üstte, kalanlar fiyata göre."""
+    seen, out = set(), []
+    for m in market:
+        key = (m.get("site"), (m.get("seller") or "").strip().lower(), m.get("price"))
+        if key in seen and not m.get("origin"):
+            continue
+        seen.add(key)
+        out.append(m)
+    return sorted(out, key=lambda m: (not m.get("origin"), m.get("price") is None, m.get("price") or 0))
 
 
 def _host(url: str) -> str:
@@ -124,13 +137,17 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
         out = [first]
         res = first[3]
         if res.ok:
-            for link in akakce_product_links(res.result.html, query, product.get("brand"), limit=1):
+            for link in akakce_product_links(res.result.html, query, product.get("brand"), limit=2):
                 out.append(await grab(link, "market_offers", {"target": target}))
         return out
 
     jobs = [grab(u, "reviews") for u in review_urls(url)]
     if query:
         jobs.append(akakce_chain())
+        # pazaryeri aramaları: aynı ürünü satan ilanların satıcı ve fiyatları
+        for pl in ("Trendyol", "Hepsiburada", "Amazon"):
+            jobs.append(grab(MP_SEARCH_URL[pl].format(q=quote_plus(query)), "mp_search",
+                             {"target": product.get("name") or query, "platform": pl}))
     if fetch_offers:
         known_hosts = {_host(url), "akakce.com"}
         for o in offers:
@@ -179,16 +196,29 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
         if d.role in ("reviews", "voice"):
             continue
         if d.role == "market_offers":
-            # Akakçe ürün sayfası: her satıcı teklifi ayrı satır (en ucuz 8)
-            offers_ = sorted((l for l in d.listings if l.get("price")), key=lambda l: l["price"])[:8]
+            # Akakçe ürün sayfası: her satıcı teklifi ayrı satır (en ucuz 15)
+            offers_ = sorted((l for l in d.listings if l.get("price")), key=lambda l: l["price"])[:15]
             if offers_ and d.same_product != "no":
                 for l in offers_:
                     market.append({
                         "site": "akakce.com", "url": l.get("url") or d.url, "origin": False, "via": d.via,
                         "name": d.product_name, "price": l["price"], "currency": "TRY", "in_stock": None,
-                        "seller": l.get("title"), "price_source": "akakce_offer", "extracted_by": d.extracted_by,
+                        "seller": l.get("seller") or l.get("title"), "price_source": "akakce_offer",
+                        "source_kind": "comparison", "extracted_by": d.extracted_by,
                         "same_product": d.same_product, "found_by": "direct", "source_page": d.url,
                     })
+            continue
+        if d.role == "mp_search":
+            # pazaryeri araması: aynı ürünün ilanları (en fazla 6 / platform)
+            hits = [l for l in d.listings if l.get("matches_target") == "yes" and l.get("price")][:6]
+            for l in hits:
+                market.append({
+                    "site": _host(d.url), "url": l.get("url") or d.url, "origin": False, "via": d.via,
+                    "name": l.get("title"), "price": l["price"], "currency": "TRY", "in_stock": None,
+                    "seller": l.get("seller"), "price_source": f"{meta.get('platform')} araması",
+                    "source_kind": "marketplace", "extracted_by": d.extracted_by, "same_product": "yes",
+                    "found_by": "direct", "source_page": d.url,
+                })
             continue
         if d.role == "market_search":
             if any(p.role == "market_offers" for p in pages):
@@ -199,7 +229,7 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
                         "site": "akakce.com", "url": l.get("url") or d.url, "origin": False, "via": d.via,
                         "name": l.get("title"), "price": l["price"], "currency": "TRY", "in_stock": None,
                         "seller": f"{int(l['seller_count'])} satıcı" if l.get("seller_count") else None,
-                        "seller_count": l.get("seller_count"), "price_source": "akakce_listing",
+                        "seller_count": l.get("seller_count"), "price_source": "akakce_listing", "source_kind": "comparison",
                         "extracted_by": d.extracted_by, "same_product": "yes", "found_by": "direct",
                         "source_page": d.url,
                     })
@@ -223,6 +253,7 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
             "review_count": d.review_count, "price_source": d.price_source, "price_conflict": d.price_conflict,
             "extracted_by": d.extracted_by, "match": meta.get("match"), "found_by": meta.get("found_by"),
             "same_product": d.same_product,
+            "source_kind": "origin" if d.role == "origin" else ("marketplace" if platform_of(d.url) else "store"),
         }
         if d.role != "origin" and (not d.is_product_page or d.same_product == "no"):
             rejected.append(row)
@@ -241,13 +272,26 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
 
     origin_row = next((m for m in market if m["origin"]), None)
     this_price = origin_row["price"] if origin_row else product.get("price")
-    market = flag_outliers(market, product.get("price"))
+    market = flag_outliers(dedupe_market(market), product.get("price"))
     prices = [m["price"] for m in market if m.get("price") and not m["outlier"]]
     position = None
     if prices and this_price:
         lo, hi = min(prices), max(prices)
         position = {"low": lo, "high": hi, "this": this_price, "sites": len(prices),
                     "pct": round((this_price - lo) / (hi - lo) * 100) if hi > lo else 50}
+    priced = sorted((m for m in market if m.get("price") and not m.get("outlier")), key=lambda m: m["price"])
+    market_summary = None
+    if priced:
+        cheapest = priced[0]
+        n = len(priced)
+        median = priced[n // 2]["price"] if n % 2 else (priced[n // 2 - 1]["price"] + priced[n // 2]["price"]) / 2
+        market_summary = {
+            "offers": n, "sites": len({m["site"] for m in priced}),
+            "cheapest": {k: cheapest.get(k) for k in ("site", "seller", "price", "url")},
+            "median": round(median, 2),
+            "this_vs_cheapest_pct": round((this_price - cheapest["price"]) / cheapest["price"] * 100, 1) if this_price else None,
+            "by_kind": {k: sum(1 for m in priced if m.get("source_kind") == k) for k in ("origin", "marketplace", "comparison", "store")},
+        }
     await _emit(emit, "market_ready", sites=len(market), competitors=len(comp_rows),
                 reviews=len(reviews), questions=len(questions))
 
@@ -260,6 +304,7 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
         "market": market,
         "rejected_offers": rejected,
         "price_position": position,
+        "market_summary": market_summary,
         "competitors": comp_rows,
         "category": (comp_data or {}).get("category"),
         "use_case": (comp_data or {}).get("use_case"),

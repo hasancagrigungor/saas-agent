@@ -73,9 +73,9 @@ PAGE_SCHEMA = {
                         "items": {
                             "type": "object",
                             "additionalProperties": False,
-                            "required": ["title", "price", "seller_count", "url", "matches_target"],
+                            "required": ["title", "seller", "price", "seller_count", "url", "matches_target"],
                             "properties": {
-                                "title": {"type": "string"}, "price": NUM, "seller_count": NUM, "url": STR,
+                                "title": {"type": "string"}, "seller": STR, "price": NUM, "seller_count": NUM, "url": STR,
                                 "matches_target": {"type": "string", "enum": ["yes", "no", "unsure"]},
                             },
                         },
@@ -104,6 +104,9 @@ Her sayfa için SADECE metinde açıkça yazan bilgiyi çıkar; tahmin etme, bil
   satıcı teklifleri (en ucuzdan başlayarak en fazla 10; "Piyasa fiyatları" özetini değil, tek tek satıcıları al);
   title = "satıcı adı · mağaza" (ör. "DIGITALMARKT · Hepsiburada"), price = teklif fiyatı, seller_count = null,
   matches_target = yes. same_product bu sayfadaki ürünün referansla aynı model olup olmadığıdır.
+- Pazaryeri ARAMA sayfalarında (Trendyol/Hepsiburada/Amazon/n11 "ara", "sr", "/s?k="): listings = ürün kartları
+  (en fazla 15), seller = kartta görünen satıcı/mağaza adı (yoksa null), matches_target = aranan ürünle aynı model+varyant mı.
+- listings'te seller: Akakçe tekliflerinde satıcı adı ve mağaza ("DIGITALMARKT · Hepsiburada").
 - Normal ürün sayfalarında listings boş.
 - Forum/şikâyet sayfalarında (Ekşi, Şikayetvar) sadece referans ürün ya da markası hakkındaki girdileri
   reviews'a al; konu alakasızsa (başka bir "Stanley" gibi) reviews boş kalsın.
@@ -157,6 +160,16 @@ class PageData:
         return dict(self.__dict__)
 
 
+def _page_text(p: PageInput, budget: int) -> str:
+    text = simplify_text(p.html, 400000)
+    if p.role == "market_offers":
+        # Akakçe ürün sayfası: satıcı listesi "Tüm Fiyatlar" başlığından sonra; üstteki menü metni bütçeyi yemesin
+        i = text.find("Tüm Fiyatlar")
+        if i > 0:
+            text = text[i:]
+    return text[:budget]
+
+
 def _page_block(i: int, p: PageInput, structured: dict, budget: int) -> str:
     hints = {k: structured.get(k) for k in ("name", "price", "currency", "in_stock", "rating", "review_count")
              if structured.get(k) is not None}
@@ -164,14 +177,14 @@ def _page_block(i: int, p: PageInput, structured: dict, budget: int) -> str:
     return (
         f"=== SAYFA page_id={i} ===\nURL: {p.url}\n{target}"
         f"Yapılandırılmış veri ipucu (JSON-LD): {hints or 'yok'}\n"
-        f"METİN:\n{simplify_text(p.html, budget)}\n"
+        f"METİN:\n{_page_text(p, budget)}\n"
     )
 
 
 def _budget(p: PageInput, default: int) -> int:
     """Yorum içeren sayfalara daha çok, arama/rakip sayfalarına daha az metin (hız ve maliyet)."""
     return {"origin": default, "reviews": 60000, "voice": 9000, "market_offers": 22000,
-            "market_search": 5000, "competitor": 4000, "offer": 7000}.get(p.role, default)
+            "market_search": 6000, "mp_search": 14000, "competitor": 4000, "offer": 7000}.get(p.role, default)
 
 
 def _fallback(p: PageInput, s: dict) -> PageData:
@@ -226,6 +239,7 @@ GROUPS = (
     ("origin", "reviews", "offer", "market_search", "market_offers"),
     ("voice",),
     ("competitor",),
+    ("mp_search",),
 )
 
 

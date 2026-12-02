@@ -67,3 +67,7 @@ form.go { display: flex; gap: 8px; }
 .hero-img { width: 96px; height: 96px; object-fit: contain; border-radius: 10px; background: #fff; border: 1px solid var(--line); flex: none; }
 .row { display: flex; gap: 16px; align-items: flex-start; }
 footer.note { margin-top: 24px; font-size: 12px; color: var(--muted); }
+.msum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 14px; }
+.msum > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.msum b { font-size: 18px; font-variant-numeric: tabular-nums; } .msum b.up { color: var(--bad); } .msum b.down { color: var(--good); }
+@media (max-width: 760px) { .msum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

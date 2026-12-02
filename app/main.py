@@ -14,7 +14,10 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from .config import get_settings
+from .extract.review_urls import review_urls
 from .extract.structured import extract_product, simplify_text
+from .extract.wiro_extract import PageInput, extract_pages
+from .fetch.chain import any_content
 from .services import Services
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -103,8 +106,9 @@ class DiscoverIn(BaseModel):
 
 @app.post("/api/discover")
 async def api_discover(body: DiscoverIn, request: Request):
-    """Ürün sayfası -> Gemini web arama ile diğer satıcılar + müşteri sesi kaynakları
-    -> diğer satıcı sayfaları fetch zinciriyle (Scrape.do önce) canlı çekilir."""
+    """Ürün linki -> Wiro web arama ile diğer satıcılar + müşteri sesi kaynakları
+    -> satıcı ve yorum sayfaları fetch zinciriyle (Scrape.do önce) canlı çekilir
+    -> tek Wiro çağrısıyla fiyat/stok/yorum/soru çıkarımı -> pazar kartı."""
     rate_limit(request)
     url = _check_url(body.url)
     svc: Services = request.app.state.services
@@ -131,41 +135,76 @@ async def api_discover(body: DiscoverIn, request: Request):
     if isinstance(voice, Exception):
         errors["voice"], voice = str(voice), []
 
-    market = [{
-        "site": urlparse(url).hostname, "url": url, "via": origin.result.via, "origin": True,
-        "price": product.get("price"), "currency": product.get("currency"),
-        "in_stock": product.get("in_stock"), "rating": product.get("rating"),
-    }]
-    if body.fetch_offers and offers:
-        sem = asyncio.Semaphore(4)
+    # 1) Diğer satıcı sayfaları + ürünün yorum sayfaları canlı çekilir (Scrape.do önce)
+    sem = asyncio.Semaphore(4)
 
-        async def grab(o: dict) -> dict:
-            async with sem:
-                res = await svc.fetch_chain.fetch(o["url"])
-            row = {**o, "via": None, "price": None, "in_stock": None, "attempts": res.summary()["attempts"]}
-            if res.ok:
-                p = res.result.meta.get("product") or {}
-                row.update(via=res.result.via, price=p.get("price"), currency=p.get("currency"),
-                           in_stock=p.get("in_stock"), rating=p.get("rating"), name=p.get("name"))
-            return row
+    async def grab(target: str, role: str, meta: dict | None = None):
+        async with sem:
+            res = await svc.fetch_chain.fetch(target, validator=any_content if role == "reviews" else None)
+        return target, role, meta or {}, res
 
-        market += await asyncio.gather(*(grab(o) for o in offers[: body.max_offers]))
+    jobs = [grab(u, "reviews") for u in review_urls(url)]
+    if body.fetch_offers:
+        jobs += [grab(o["url"], "offer", o) for o in offers[: body.max_offers]]
+    fetched = await asyncio.gather(*jobs)
 
+    pages = [PageInput(url, origin.result.html, origin.result.via, "origin")]
+    page_meta = [{}]
+    fetch_log = [{"url": url, "role": "origin", "attempts": origin.summary()["attempts"]}]
+    for target, role, meta, res in fetched:
+        fetch_log.append({"url": target, "role": role, "attempts": res.summary()["attempts"]})
+        if res.ok:
+            pages.append(PageInput(target, res.result.html, res.result.via, role))
+            page_meta.append(meta)
+
+    # 2) Tek Wiro çağrısında tüm sayfalardan fiyat/stok/yorum/soru çıkarımı
+    data, extract_err = await extract_pages(svc.wiro, pages, product, model=svc.settings.wiro_model)
+    if extract_err:
+        errors["extract"] = extract_err
+
+    # 3) Pazar kartı: ürün sayfaları (aynı ürün olmayanlar ayrı listelenir)
+    market, rejected, reviews, questions = [], [], [], []
+    for d, meta in zip(data, page_meta):
+        for r in d.reviews:
+            reviews.append({**r, "source_url": d.url})
+        for q in d.questions:
+            questions.append({**q, "source_url": d.url})
+        if d.role == "reviews":
+            continue
+        row = {
+            "site": urlparse(d.url).hostname, "url": d.url, "origin": d.role == "origin", "via": d.via,
+            "name": d.product_name, "price": d.price, "old_price": d.old_price, "currency": d.currency,
+            "in_stock": d.in_stock, "seller": d.seller, "shipping": d.shipping, "rating": d.rating,
+            "review_count": d.review_count, "price_source": d.price_source, "price_conflict": d.price_conflict,
+            "extracted_by": d.extracted_by, "match": meta.get("match"), "found_by": meta.get("found_by"),
+            "same_product": d.same_product,
+        }
+        if d.role != "origin" and (not d.is_product_page or d.same_product == "no"):
+            rejected.append(row)
+        else:
+            market.append(row)
+
+    origin_row = market[0] if market and market[0]["origin"] else None
+    this_price = origin_row["price"] if origin_row else product.get("price")
     prices = [m["price"] for m in market if m.get("price")]
     position = None
-    if prices and product.get("price"):
+    if prices and this_price:
         lo, hi = min(prices), max(prices)
-        position = {"low": lo, "high": hi, "this": product["price"],
-                    "pct": round((product["price"] - lo) / (hi - lo) * 100) if hi > lo else 50}
+        position = {"low": lo, "high": hi, "this": this_price, "sites": len(prices),
+                    "pct": round((this_price - lo) / (hi - lo) * 100) if hi > lo else 50}
 
     return {
         "ok": True,
         "product": product,
         "market": market,
+        "rejected_offers": rejected,
         "price_position": position,
+        "reviews": reviews,
+        "questions": questions,
         "voice_sources": voice,
         "errors": errors,
-        "origin_attempts": origin.summary()["attempts"],
+        "fetch_log": fetch_log,
+        "wiro_spent_usd": round(svc.wiro.total_cost, 4),
     }
 
 

@@ -33,6 +33,11 @@ async def default_validator(res: FetchResult) -> tuple[bool, str]:
     return False, "no_price_found"
 
 
+async def any_content(res: FetchResult) -> tuple[bool, str]:
+    """Yorum sayfaları gibi fiyat içermeyen sayfalar için: engel yoksa kabul et."""
+    return True, ""
+
+
 @dataclass
 class ChainResult:
     url: str
@@ -57,7 +62,8 @@ class FetchChain:
         self.fetchers = fetchers
         self.validator = validator
 
-    async def fetch(self, url: str) -> ChainResult:
+    async def fetch(self, url: str, validator: Validator | None = None) -> ChainResult:
+        validator = validator or self.validator
         out = ChainResult(url=url, result=None)
         for f in self.fetchers:
             t0 = time.monotonic()
@@ -72,7 +78,7 @@ class FetchChain:
                 log.exception("fetch %s via %s crashed", url, f.name)
                 continue
 
-            valid, why = await self.validator(res)
+            valid, why = await validator(res)
             if not valid:
                 out.attempts.append(Attempt(f.name, False, why, res.status, _ms(t0)))
                 continue

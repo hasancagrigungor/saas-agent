@@ -58,22 +58,37 @@ async def test_build_without_apify_filters_invented_handles_and_forces_reklam_ta
     assert out["apify_used"] is False and out["errors"]["apify"] == "no_apify_tokens"
 
 
-async def test_apify_enrichment_adds_collabs_and_followers():
+async def test_apify_enrichment_resolves_brand_finds_creators_and_drops_private():
     def apify_handler(req):
-        body = json.loads(req.content)
-        if "stanley_brand" in body["usernames"]:
-            return httpx.Response(201, json=[{"username": "stanley_brand", "followersCount": 900000, "latestPosts": [
-                {"caption": "#işbirliği @dag.ali", "likesCount": 5000, "url": "https://instagram.com/p/x"}]}])
-        return httpx.Response(201, json=[{"username": "dag.ali", "followersCount": 20000,
-                                          "latestPosts": [{"likesCount": 800}, {"likesCount": 1200}]}])
+        path, body = req.url.path, json.loads(req.content)
+        if "instagram-search-scraper" in path:
+            return httpx.Response(201, json=[
+                {"username": "stanley_brand_fake", "error": "not_found"},
+                {"username": "stanleyturkiye", "followersCount": 85000, "isBusinessAccount": True, "private": False},
+                {"username": "stanleyfan", "followersCount": 120, "private": False}])
+        if "instagram-hashtag-scraper" in path:
+            return httpx.Response(201, json=[
+                {"ownerUsername": "dag.ali", "caption": "Stanley ile kamp #işbirliği", "url": "https://instagram.com/p/a"},
+                {"ownerUsername": "gizli.kisi", "caption": "#reklam stanley", "url": "https://instagram.com/p/b"},
+                {"ownerUsername": "normal.kisi", "caption": "Termosum çok iyi", "url": "https://instagram.com/p/c"}])
+        users = body["usernames"]
+        if users == ["stanleyturkiye"]:
+            return httpx.Response(201, json=[{"username": "stanleyturkiye", "followersCount": 85000, "latestPosts": [
+                {"caption": "#reklam @kamp.ayse", "url": "https://instagram.com/p/d", "likesCount": 900}]}])
+        return httpx.Response(201, json=[
+            {"username": "dag.ali", "followersCount": 20000, "latestPosts": [{"likesCount": 800}, {"likesCount": 1200}]},
+            {"username": "gizli.kisi", "followersCount": 50000, "private": True},
+            {"username": "kamp.ayse", "followersCount": 4000, "isBusinessAccount": True, "latestPosts": [{"likesCount": 200}]}])
     pool = ApifyPool(["T"], client=httpx.AsyncClient(transport=httpx.MockTransport(apify_handler)))
-    data = {"brands": [{"brand": "Stanley", "handle": "stanley_brand"}], "influencers": []}
+    data = {"brands": [{"brand": "Stanley", "handle": "stanley_brand_fake", "source": "web"}], "influencers": [],
+            "category": "Termos"}
     out, err = await inf.enrich_with_apify(pool, data)
-    assert err is None and out["brands"][0]["followers"] == 900000
-    ali = out["influencers"][0]
-    assert ali["handle"] == "dag.ali" and ali["followers"] == 20000 and ali["engagement_pct"] == 5.0
-    assert ali["worked_with"] == ["Stanley"] and ali["source"] == "instagram"
-
+    assert err is None
+    assert [b["handle"] for b in out["brands"]] == ["stanleyturkiye"] and out["brands"][0]["followers"] == 85000
+    got = {p["handle"]: p for p in out["influencers"]}
+    assert set(got) == {"dag.ali", "kamp.ayse"}  # gizli hesap ve reklamsız gönderi sahibi atıldı
+    assert got["dag.ali"]["engagement_pct"] == 5.0 and got["dag.ali"]["evidence_url"] == "https://instagram.com/p/a"
+    assert got["kamp.ayse"]["worked_with"] == ["Stanley"]
 
 def test_commercial_only_drops_accounts_without_evidence():
     people = [{"handle": "kanitli", "evidence_url": "https://instagram.com/p/1"},

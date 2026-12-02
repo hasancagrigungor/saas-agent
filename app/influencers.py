@@ -184,36 +184,116 @@ def collabs_from_posts(brand_handle: str, posts: list[dict]) -> list[dict]:
     return list(found.values())
 
 
-async def enrich_with_apify(pool: ApifyPool, data: dict, max_brands: int = 5, max_people: int = 12) -> tuple[dict, str | None]:
+SEARCH_ACTOR = "apify/instagram-search-scraper"
+HASHTAG_ACTOR = "apify/instagram-hashtag-scraper"
+MIN_BRAND_FOLLOWERS = 5000
+MIN_CREATOR_FOLLOWERS = 1000
+
+
+def _slug(s: str) -> str:
+    from .search.sources import slug
+    return slug(s or "").replace("-", "")
+
+
+def _usable_profile(p: dict, min_followers: int) -> bool:
+    """Var olan, gizli olmayan ve ticari görünen (işletme / doğrulanmış / yeterli takipçi) hesap."""
+    if not p or p.get("error") or p.get("private"):
+        return False
+    f = _num(p.get("followersCount")) or 0
+    return bool(p.get("isBusinessAccount") or p.get("verified") or f >= min_followers)
+
+
+async def _resolve_brand(pool: ApifyPool, brand: str) -> dict | None:
+    """Instagram kullanıcı aramasıyla markanın resmi hesabı: doğrulanmış/işletme, en çok takipçili."""
+    try:
+        items = await pool.run_actor(SEARCH_ACTOR, {"search": brand, "searchType": "user", "searchLimit": 6}, timeout=120)
+    except ApifyError:
+        return None
+    key = _slug(brand)
+    best, best_score = None, -1
+    for it in items:
+        h = _clean_handle(it.get("username"))
+        if not h or not _usable_profile(it, MIN_BRAND_FOLLOWERS) or key[:5] not in h.replace(".", "").replace("_", ""):
+            continue
+        score = (_num(it.get("followersCount")) or 0) + (10**9 if it.get("verified") else 0)
+        if score > best_score:
+            best, best_score = it, score
+    if not best:
+        return None
+    return {"brand": brand, "handle": _clean_handle(best.get("username")), "source": "instagram",
+            "evidence_url": f"https://www.instagram.com/{_clean_handle(best.get('username'))}/", **_profile_summary(best)}
+
+
+async def _hashtag_creators(pool: ApifyPool, tags: list[str], brands: list[str]) -> list[dict]:
+    """Marka/kategori hashtag'lerinde #reklam/#işbirliği içeren gönderilerin sahipleri."""
+    try:
+        posts = await pool.run_actor(HASHTAG_ACTOR, {"hashtags": tags[:4], "resultsLimit": 40, "resultsType": "posts"},
+                                     timeout=150)
+    except ApifyError:
+        return []
+    brand_keys = {_slug(b) for b in brands if b}
+    found: dict[str, dict] = {}
+    for post in posts:
+        cap = post.get("caption") or ""
+        owner = _clean_handle(post.get("ownerUsername"))
+        if not owner or not AD_TAGS.search(cap) or any(owner.replace(".", "").replace("_", "").startswith(k) for k in brand_keys):
+            continue
+        found.setdefault(owner, {"handle": owner, "worked_with": [b for b in brands if b and _slug(b) in cap.lower().replace(" ", "")][:3],
+                                 "evidence_url": post.get("url"), "source": "instagram"})
+    return list(found.values())
+
+
+async def enrich_with_apify(pool: ApifyPool, data: dict, max_brands: int = 4, max_people: int = 15) -> tuple[dict, str | None]:
+    """Apify ile: marka hesaplarını Instagram aramasıyla doğrula, hashtag'lerden reklam yapan üreticileri bul,
+    marka gönderilerinden işbirliklerini çıkar, tüm hesapları doğrula (gizli / olmayan hesaplar atılır)."""
     if not pool.states:
         return data, "no_apify_tokens"
-    brand_handles = [b["handle"] for b in data["brands"]][:max_brands]
+    brand_names = list(dict.fromkeys([b.get("brand") for b in data["brands"] if b.get("brand")]))[:max_brands]
+    resolved = await asyncio.gather(*(_resolve_brand(pool, b) for b in brand_names))
+    brands = [b for b in resolved if b]
+    # hashtag'ler: marka, marka+kategori (ör. stanley, stanleytermos)
+    cat = _slug(data.get("category") or "")
+    tags = []
+    for b in brand_names[:2]:
+        tags += [_slug(b)] + ([_slug(b) + cat] if cat else [])
+    creators = await _hashtag_creators(pool, list(dict.fromkeys(t for t in tags if t)), brand_names) if tags else []
+    # marka hesaplarının son gönderilerindeki işbirlikleri
+    handles = [b["handle"] for b in brands]
     try:
-        items = await pool.run_actor(PROFILE_ACTOR, {"usernames": brand_handles}, timeout=150) if brand_handles else []
+        profiles = await pool.run_actor(PROFILE_ACTOR, {"usernames": handles}, timeout=150) if handles else []
     except ApifyError as e:
-        return data, f"apify:{e.reason}"
-    by_h = {(_clean_handle(p.get("username")) or ""): p for p in items}
-    for b in data["brands"]:
-        p = by_h.get(b["handle"])
-        if p:
-            b.update(_profile_summary(p))
-            for c in collabs_from_posts(b["handle"], p.get("latestPosts") or []):
-                existing = next((i for i in data["influencers"] if i["handle"] == c["handle"]), None)
-                if existing:
-                    existing["worked_with"] = list(dict.fromkeys((existing.get("worked_with") or []) + [b.get("brand") or b["handle"]]))
-                    existing["source"] = "web+instagram"
-                else:
-                    data["influencers"].append({**c, "worked_with": [b.get("brand") or b["handle"]]})
-    people = [i["handle"] for i in data["influencers"]][:max_people]
+        profiles = []
+    for prof in profiles:
+        bh = _clean_handle(prof.get("username"))
+        bname = next((b["brand"] for b in brands if b["handle"] == bh), bh)
+        for c in collabs_from_posts(bh, prof.get("latestPosts") or []):
+            creators.append({**c, "worked_with": [bname]})
+    # web'den gelen aday + Instagram'dan gelenler -> birleştir, doğrula
+    merged: dict[str, dict] = {}
+    for c in data["influencers"] + creators:
+        h = c["handle"]
+        if h in merged:
+            merged[h]["worked_with"] = list(dict.fromkeys((merged[h].get("worked_with") or []) + (c.get("worked_with") or [])))
+            merged[h]["source"] = "web+instagram" if merged[h].get("source") != c.get("source") else merged[h]["source"]
+        else:
+            merged[h] = dict(c)
+    people = list(merged.values())[:max_people]
     if people:
         try:
-            items = await pool.run_actor(PROFILE_ACTOR, {"usernames": people}, timeout=150)
-            by_h = {(_clean_handle(p.get("username")) or ""): p for p in items}
-            for i in data["influencers"]:
-                if i["handle"] in by_h:
-                    i.update(_profile_summary(by_h[i["handle"]]))
+            items = await pool.run_actor(PROFILE_ACTOR, {"usernames": [p["handle"] for p in people]}, timeout=150)
         except ApifyError as e:
+            data["brands"] = brands or data["brands"]
             return data, f"apify:{e.reason}"
+        by_h = {(_clean_handle(p.get("username")) or ""): p for p in items}
+        kept = []
+        for p in people:
+            prof = by_h.get(p["handle"])
+            if prof and _usable_profile(prof, MIN_CREATOR_FOLLOWERS):
+                p.update(_profile_summary(prof))
+                kept.append(p)
+        people = kept
+    data["brands"] = brands or [b for b in data["brands"] if b.get("source") == "web"][:0]
+    data["influencers"] = people
     return data, None
 
 
@@ -254,6 +334,7 @@ async def recommend(wiro: WiroClient, kit: dict, data: dict, model: str) -> tupl
 async def build(wiro: WiroClient, pool: ApifyPool, kit: dict, model: str) -> dict:
     product = {**(kit.get("product") or {}), "category": kit.get("category")}
     data, err1 = await discover(wiro, product, kit.get("competitors") or [], model)
+    data["category"] = kit.get("category")
     data, err2 = await enrich_with_apify(pool, data)
     data["influencers"] = commercial_only(data["influencers"])
     plan, err3 = await recommend(wiro, kit, data, model) if (data["brands"] or data["influencers"]) else (None, "no_accounts_found")

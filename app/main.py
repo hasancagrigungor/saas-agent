@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from .config import get_settings
 from . import keystore, pipeline
+from .jobs import JobStore
 from .extract.structured import extract_product, simplify_text
 from .services import Services
 
@@ -25,8 +26,10 @@ templates = Jinja2Templates(directory="app/templates")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.services = Services(get_settings())
+    app.state.jobs = JobStore()
     await app.state.services.startup()
     yield
+    await app.state.jobs.shutdown()
     await app.state.services.shutdown()
 
 
@@ -126,6 +129,33 @@ async def api_kit(body: DiscoverIn, request: Request):
     return await pipeline.build_kit(svc, url, fetch_offers=body.fetch_offers, max_offers=body.max_offers)
 
 
+class JobIn(BaseModel):
+    url: str
+
+
+async def _run_kit(svc, url, emit, on_text_ready):
+    return await pipeline.build_kit(svc, url, emit=emit, with_media=True, on_text_ready=on_text_ready)
+
+
+@app.post("/api/jobs")
+async def create_job(body: JobIn, request: Request):
+    """Satış Kiti işini başlatır (metin + görsel + video). Sonuç /kit/{id} ve /api/jobs/{id}."""
+    rate_limit(request)
+    url = _check_url(body.url)
+    svc: Services = request.app.state.services
+    _ready(svc)
+    job = request.app.state.jobs.start(svc, url, _run_kit)
+    return {"id": job.id, "status_url": f"/api/jobs/{job.id}", "kit_url": f"/kit/{job.id}"}
+
+
+@app.get("/api/jobs/{job_id}")
+async def get_job(job_id: str, request: Request, since: int = 0):
+    job = request.app.state.jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "Kit bulunamadı.")
+    return job.public(since)
+
+
 @app.get("/admin/health")
 async def health(request: Request, refresh: bool = False):
     svc: Services = request.app.state.services
@@ -139,6 +169,7 @@ async def health(request: Request, refresh: bool = False):
         "wiro_auth": "signature" if (s.wiro_auth_mode == "signature" or (s.wiro_auth_mode == "auto" and s.wiro_api_secret)) else "key",
         "wiro_spent_usd": round(svc.wiro.total_cost, 4),
         "fal": bool(s.fal_key),
+        "fal_models": [s.fal_image_model, s.fal_video_model],
         "gemini": bool(s.gemini_api_key),
         "apify_tokens": svc.apify.health(),
         "keystore": keystore.masked(),

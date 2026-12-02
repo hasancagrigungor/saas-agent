@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     wiro_search_model: str = "google/gemini-3-8-flash"  # webSearch destekli
     wiro_analysis_model: str = "google/gemini-3-8-flash"  # içgörü ve satış metni
     wiro_competitor_model: str = "openai/gpt-5-5"  # rakip ürün keşfi (webSearch)
+    fal_image_model: str = "fal-ai/nano-banana/edit"  # gerçek fotoğraftan sahne
+    fal_video_model: str = "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"  # 5 sn
     wiro_max_concurrency: int = 3  # Wiro: her $10 bakiye için 1 eşzamanlı görev ($50 -> 5)
     fal_key: str = ""
     gemini_api_key: str = ""

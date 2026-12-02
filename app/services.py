@@ -9,6 +9,7 @@ from .fetch.apify_pool import ApifyPool
 from .fetch.chain import FetchChain
 from .fetch.playwright_fetcher import PlaywrightFetcher
 from .fetch.scrapedo import ScrapeDoFetcher
+from .media.fal_client import FalClient
 from .search.base import FallbackSearch
 from .search.gemini import GeminiSearch
 from .search.wiro_search import WiroSearch
@@ -27,6 +28,7 @@ class Services:
         self.gemini = GeminiSearch(settings.gemini_api_key, model=settings.gemini_model, client=self.http)
         # Kaynak keşfi: önce Wiro (sponsor kuralı), olmazsa doğrudan Gemini
         self.search = FallbackSearch([WiroSearch(self.wiro, model=settings.wiro_search_model), self.gemini])
+        self.fal = FalClient(settings.fal_key, client=self.http)
         self.playwright = PlaywrightFetcher(timeout=settings.playwright_timeout)
 
         available = {

@@ -23,6 +23,7 @@ from .extract.review_urls import review_urls
 from .extract.structured import extract_product
 from .extract.wiro_extract import PageInput, extract_pages
 from .fetch.chain import any_content
+from .media.generate import generate_media
 from .search.competitors import find_competitors
 from .search.sources import akakce_product_links, akakce_search, search_query, voice_pages
 
@@ -50,13 +51,16 @@ def _host(url: str) -> str:
 
 
 async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4,
-                   max_voice_pages: int = 4, with_competitors: bool = True, emit: Emit | None = None) -> dict:
+                   max_voice_pages: int = 4, with_competitors: bool = True, emit: Emit | None = None,
+                   on_product: Callable[[dict, str], None] | None = None) -> dict:
     await _emit(emit, "origin_fetch", url=url)
     origin = await svc.fetch_chain.fetch(url)
     await _emit(emit, "origin_done", ok=origin.ok, via=origin.result.via if origin.ok else None)
     if not origin.ok:
         return {"ok": False, "stage": "origin", "origin": origin.summary()}
     product = origin.result.meta.get("product") or extract_product(origin.result.html)
+    if on_product:
+        on_product(product, url)  # medya (fal) burada başlar, analizi beklemez
     query = search_query(product)
 
     # 1) Wiro aramaları paralel: diğer satıcılar, müşteri sesi, rakipler
@@ -238,10 +242,20 @@ async def discover(svc, url: str, fetch_offers: bool = True, max_offers: int = 4
     }
 
 
-async def build_kit(svc, url: str, emit: Emit | None = None, **kw) -> dict:
-    """Keşif + analiz ve metin: Satış Kiti'nin tüm metin içeriği."""
-    d = await discover(svc, url, emit=emit, **kw)
+async def build_kit(svc, url: str, emit: Emit | None = None, with_media: bool = False,
+                    on_text_ready: Callable[[dict], Awaitable[None] | None] | None = None, **kw) -> dict:
+    """Keşif + analiz ve metin (+ istenirse fal görsel/video, paralel başlar)."""
+    media_task: asyncio.Task | None = None
+
+    def start_media(product: dict, page_url: str):
+        nonlocal media_task
+        if with_media:
+            media_task = asyncio.create_task(generate_media(svc.fal, svc.wiro, product, page_url, svc.settings, emit))
+
+    d = await discover(svc, url, emit=emit, on_product=start_media, **kw)
     if not d.get("ok"):
+        if media_task:
+            media_task.cancel()
         return d
     await _emit(emit, "analyze", reviews=len(d["reviews"]), questions=len(d["questions"]))
     insights, err = await analyze(
@@ -253,4 +267,15 @@ async def build_kit(svc, url: str, emit: Emit | None = None, **kw) -> dict:
     d["insights"] = insights
     d["wiro_spent_usd"] = round(svc.wiro.total_cost, 4)
     await _emit(emit, "kit_ready", ok=insights is not None)
+    if on_text_ready:
+        r = on_text_ready(d)
+        if asyncio.iscoroutine(r):
+            await r
+    if media_task:
+        await _emit(emit, "media_wait")
+        try:
+            d["media"] = await media_task
+        except Exception as e:  # medya hatası metin kitini düşürmesin
+            d["media"] = {"errors": {"media": f"{type(e).__name__}: {e}"}}
+        d["wiro_spent_usd"] = round(svc.wiro.total_cost, 4)
     return d
